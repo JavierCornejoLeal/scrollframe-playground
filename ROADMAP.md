@@ -4,7 +4,7 @@
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
-**Estado:** inventario inicial registrado y demos HTML, React y Next.js migradas a `demos/html/`, `demos/react/` y `demos/next/` como paso intermedio. Siguiente paso: migrar Angular y Vue sin perder el trabajo local. La instalación limpia sin paquetes locales sigue pendiente.
+**Estado:** inventario inicial registrado y demos HTML, React, Next.js y Angular migradas a `demos/html/`, `demos/react/`, `demos/next/` y `demos/angular/` como paso intermedio. Siguiente paso: migrar Vue sin perder el trabajo local. La instalación limpia sin paquetes locales sigue pendiente.
 
 ## Flujo de trabajo
 
@@ -45,11 +45,11 @@ Desde la raíz, abrir una terminal por demo. Cada servidor sirve su aplicación 
 | --- | --- | --- |
 | React | `node demos/react/stage.mjs && npm run build --prefix dist/react && python3 -m http.server 5173 --bind 127.0.0.1 --directory dist/react/dist` | http://127.0.0.1:5173/ |
 | Next.js | `node demos/next/stage.mjs && npm run build --prefix dist/next && npm start --prefix dist/next -- --port 3000` | http://localhost:3000/ |
-| Angular | `cd angular && npm start -- --port 4200` | http://localhost:4200/ |
+| Angular | `node demos/angular/stage.mjs && npm start --prefix dist/angular -- --port 4200` | http://localhost:4200/ |
 | Vue | `cd vue && npm run dev -- --port 5174 --strictPort` | http://localhost:5174/ |
 | HTML | `node demos/html/stage.mjs && python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/html` | http://127.0.0.1:8080/ |
 
-Las demos HTML, React y Next.js se sirven desde las copias del repositorio; ver [Demo HTML migrada](#demo-html-migrada), [Demo React migrada](#demo-react-migrada) y [Demo Next.js migrada](#demo-nextjs-migrada). Los servidores anteriores desde `html/`, `react/` y `next/` siguen funcionando mientras se conserven las carpetas originales.
+Las demos HTML, React, Next.js y Angular se sirven desde las copias del repositorio; ver [Demo HTML migrada](#demo-html-migrada), [Demo React migrada](#demo-react-migrada), [Demo Next.js migrada](#demo-nextjs-migrada) y [Demo Angular migrada](#demo-angular-migrada). Los servidores anteriores desde `html/`, `react/`, `next/` y `angular/` siguen funcionando mientras se conserven las carpetas originales.
 
 - **Dependencias:** si falta `node_modules`, ejecutar `npm ci` dentro de la demo correspondiente. Las cuatro aplicaciones requieren `@scrollframe/core` y `@scrollframe/react` o `@scrollframe/element` en archivos `.tgz` versión `0.3.0` de `.cli/local-0.5/`, que no se versionan. La demo HTML usa `index.global.js` y `scroll-sequence.css` locales, sin npm.
 - **Recursos:** comprobar que `/sequence/manifest.json` responde en cada servidor y que la imagen avanza al hacer scroll. Los cinco manifiestos locales coinciden; están en `public/sequence/` salvo en HTML, donde se sirven desde `html/sequence/`.
@@ -99,6 +99,22 @@ Tercera demo migrada, con el mismo paso intermedio que React. `demos/next/` vers
 - **Conflictos:** si la ruta de un enlace ya contiene otro archivo o enlace distinto, el comando se detiene sin borrarlo. Usar un destino nuevo con `--out`.
 - **Limitaciones:** la prueba no compila, no abre un navegador ni comprueba el scroll; el build y la comparación visual se verifican aparte. Sustituir los `.tgz` locales por `@scrollframe/react` desde npm, versionar `package.json` con su lockfile y verificar desde un clon limpio siguen pendientes.
 
+## Demo Angular migrada
+
+Cuarta demo migrada, con el mismo paso intermedio que Next.js. `demos/angular/` conserva los archivos activos de `angular/` y desactiva la analítica de la CLI en `angular.json` para no publicar el identificador local. Incluye: `src/index.html`, `src/main.ts`, `src/styles.css`, `src/app/app.ts`, `src/app/app.html`, `src/app/app.css`, `src/app/app.config.ts`, `src/app/app.routes.ts`, `src/app/hero-sequence/hero-sequence.ts`, la prueba original `src/app/app.spec.ts`, `angular.json` y los tres `tsconfig*.json`. Se conservan la plantilla de bienvenida de Angular bajo `<app-hero-sequence />`, `<scroll-sequence>` con la URL `/sequence/manifest.json` y los estilos de `@scrollframe/element`. No se versionan `README.md`, `.editorconfig`, `.prettierrc`, `.vscode/`, `.gitignore`, `package.json`, `package-lock.json`, `node_modules/`, `.angular/`, `dist/`, `.git`, el favicon ni la secuencia. La carpeta `angular/` sigue ignorada y sin cambios.
+
+- **Requisito previo:** la carpeta local `angular/` con `package.json`, `node_modules/` ya instalado (con los `.tgz` de `.cli/local-0.5/`), `public/sequence/` y `public/favicon.ico`. Un clon limpio todavía no puede construir la demo.
+- **Preparar:** `node demos/angular/stage.mjs` copia los archivos versionados y solo esos cuatro recursos locales a `dist/angular/`, que está ignorada. Solo usa módulos de Node, sin dependencias, y no instala ni compila. No copia `.angular/`, `dist/` ni los fuentes originales de `angular/`. Nunca borra: sobrescribe lo copiado, conserva los demás archivos de `dist/angular/` y recrea los enlaces de `node_modules/.bin` con su ruta relativa. Si falta un recurso, termina con código 1 sin escribir nada e indica en stderr las rutas que faltan.
+  - `--source <dir>`: carpeta con los recursos locales. Por defecto, `angular/`.
+  - `--out <dir>`: carpeta de destino. Por defecto, `dist/angular/`.
+- **Construir:** `npm run build --prefix dist/angular` ejecuta `ng build` sobre la copia; la caché queda en `dist/angular/.angular/` y el resultado, por la ruta predeterminada de Angular, en `dist/angular/dist/angular/browser/`. No ejecutar el build dentro de `angular/`.
+- **Servir:** `npm start --prefix dist/angular -- --port 4200` ejecuta `ng serve` sobre la copia; abrir http://localhost:4200/.
+- **Validación de la tarea 05:** el build de producción y las dos pruebas de Angular pasaron. En Chrome coincidieron con el original la geometría y los seis SHA-256 del canvas al 0 %, 50 % y 100 % en 390 × 844 y 1366 × 768. Los cuatro pósteres WebP respondieron; el póster aparece tras ejecutar JavaScript, no en el HTML inicial (CSR).
+- **Pruebas de Angular:** `npm test --prefix dist/angular -- --watch=false` ejecuta `ng test` una vez (Vitest con jsdom) sobre la copia de `app.spec.ts`.
+- **Prueba de la preparación:** `node --test demos/angular/stage.test.mjs` prepara la demo dos veces en un directorio temporal y comprueba la salida exacta del comando, que los archivos versionados y los recursos locales se copian idénticos, que no se copian `.angular/`, `dist/`, `.git`, `.vscode/`, `README.md`, `package-lock.json` ni los fuentes originales, que los enlaces de `.bin` siguen siendo relativos y apuntan dentro de la copia, que la preparación no borra archivos ni sustituye una ruta existente y que, si faltan recursos, falla sin crear la carpeta de destino. Solo usa una copia sintética mínima generada en el directorio temporal del sistema (texto, sin binarios), por lo que funciona en un clon limpio; no copia los casi 400 MB de `angular/node_modules`.
+- **Conflictos:** si la ruta de un enlace ya contiene otro archivo o enlace distinto, el comando se detiene sin borrarlo. Usar un destino nuevo con `--out`.
+- **Limitaciones:** la prueba no compila, no ejecuta `ng test`, no abre un navegador ni comprueba el scroll; el build, las pruebas de Angular y la comparación visual se verifican aparte. Sustituir los `.tgz` locales por `@scrollframe/element` desde npm, versionar `package.json` con su lockfile y verificar desde un clon limpio siguen pendientes.
+
 ## Migración segura desde los repositorios anidados
 
 Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con cambios en el índice o sin seguimiento. Hasta revisarla, una demo no entra en el repositorio público.
@@ -116,7 +132,8 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [x] Migrar la demo HTML a `demos/html/` sin mover los originales y con los recursos locales copiados a `dist/html/`. Ver [Demo HTML migrada](#demo-html-migrada).
 - [x] Migrar la demo React a `demos/react/` sin mover los originales, con las dependencias y la secuencia locales copiadas a `dist/react/`. Ver [Demo React migrada](#demo-react-migrada).
 - [x] Migrar la demo Next.js a `demos/next/` sin mover los originales, con las dependencias, la secuencia, los iconos y el favicon locales copiados a `dist/next/`. Ver [Demo Next.js migrada](#demo-nextjs-migrada).
-- [ ] Migrar Angular y Vue desde sus repositorios anidados según la [migración segura](#migración-segura-desde-los-repositorios-anidados), sin copiar `.git`, dependencias instaladas ni salidas generadas.
+- [x] Migrar la demo Angular a `demos/angular/` sin mover los originales, con las dependencias, la secuencia y el favicon locales copiados a `dist/angular/`. Ver [Demo Angular migrada](#demo-angular-migrada).
+- [ ] Migrar Vue desde su repositorio anidado según la [migración segura](#migración-segura-desde-los-repositorios-anidados), sin copiar `.git`, dependencias instaladas ni salidas generadas.
 - [ ] Sustituir los `.tgz` locales y los archivos JS/CSS copiados de la demo HTML por las versiones estables de npm, fijadas en los lockfiles.
 - [ ] Permitir construir una preview con los paquetes de un commit explícito de Scrollframe sin editar las demos ni cambiar los lockfiles de producción.
 - [ ] Verificar desde un clon limpio que se pueden instalar y ejecutar las cinco demos. Registrar el comando reproducible.
