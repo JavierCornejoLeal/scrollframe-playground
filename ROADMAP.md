@@ -4,7 +4,7 @@
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
-**Estado:** inventario inicial registrado y demos HTML, React, Next.js y Angular migradas a `demos/html/`, `demos/react/`, `demos/next/` y `demos/angular/` como paso intermedio. Siguiente paso: migrar Vue sin perder el trabajo local. La instalación limpia sin paquetes locales sigue pendiente.
+**Estado:** inventario inicial registrado y las cinco demos (HTML, React, Next.js, Angular y Vue) migradas a `demos/html/`, `demos/react/`, `demos/next/`, `demos/angular/` y `demos/vue/` como paso intermedio. Siguiente paso: sustituir los `.tgz` locales y los archivos JS/CSS copiados de HTML por las versiones estables de npm. La instalación limpia sin paquetes locales sigue pendiente.
 
 ## Flujo de trabajo
 
@@ -47,10 +47,10 @@ Desde la raíz, abrir una terminal por demo. Cada servidor sirve su aplicación 
 | React | `node demos/react/stage.mjs && npm run build --prefix dist/react && python3 -m http.server 5173 --bind 127.0.0.1 --directory dist/react/dist` | http://127.0.0.1:5173/ |
 | Next.js | `node demos/next/stage.mjs && npm run build --prefix dist/next && npm start --prefix dist/next -- --port 3000` | http://localhost:3000/ |
 | Angular | `node demos/angular/stage.mjs && npm start --prefix dist/angular -- --port 4200` | http://localhost:4200/ |
-| Vue | `cd vue && npm run dev -- --port 5174 --strictPort` | http://localhost:5174/ |
+| Vue | `node demos/vue/stage.mjs && npm run dev --prefix dist/vue -- --port 5174 --strictPort` | http://localhost:5174/ |
 | HTML | `node demos/html/stage.mjs && python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/html` | http://127.0.0.1:8080/ |
 
-Las demos HTML, React, Next.js y Angular se sirven desde las copias del repositorio; ver [Demo HTML migrada](#demo-html-migrada), [Demo React migrada](#demo-react-migrada), [Demo Next.js migrada](#demo-nextjs-migrada) y [Demo Angular migrada](#demo-angular-migrada). Los servidores anteriores desde `html/`, `react/`, `next/` y `angular/` siguen funcionando mientras se conserven las carpetas originales.
+Las cinco demos se sirven desde las copias del repositorio; ver [Demo HTML migrada](#demo-html-migrada), [Demo React migrada](#demo-react-migrada), [Demo Next.js migrada](#demo-nextjs-migrada), [Demo Angular migrada](#demo-angular-migrada) y [Demo Vue migrada](#demo-vue-migrada). Los servidores anteriores desde `html/`, `react/`, `next/`, `angular/` y `vue/` siguen funcionando mientras se conserven las carpetas originales.
 
 - **Dependencias:** si falta `node_modules`, ejecutar `npm ci` dentro de la demo correspondiente. Las cuatro aplicaciones requieren `@scrollframe/core` y `@scrollframe/react` o `@scrollframe/element` en archivos `.tgz` versión `0.3.0` de `.cli/local-0.5/`, que no se versionan. La demo HTML usa `index.global.js` y `scroll-sequence.css` locales, sin npm.
 - **Recursos:** comprobar que `/sequence/manifest.json` responde en cada servidor y que la imagen avanza al hacer scroll. Los cinco manifiestos locales coinciden; están en `public/sequence/` salvo en HTML, donde se sirven desde `html/sequence/`.
@@ -116,6 +116,21 @@ Cuarta demo migrada, con el mismo paso intermedio que Next.js. `demos/angular/` 
 - **Conflictos:** si la ruta de un enlace ya contiene otro archivo o enlace distinto, el comando se detiene sin borrarlo. Usar un destino nuevo con `--out`.
 - **Limitaciones:** la prueba no compila, no ejecuta `ng test`, no abre un navegador ni comprueba el scroll; el build, las pruebas de Angular y la comparación visual se verifican aparte. Sustituir los `.tgz` locales por `@scrollframe/element` desde npm, versionar `package.json` con su lockfile y verificar desde un clon limpio siguen pendientes.
 
+## Demo Vue migrada
+
+Quinta demo migrada, con el mismo paso intermedio que React. `demos/vue/` versiona solo los archivos activos de `vue/`, copiados sin cambios: `index.html`, `src/main.ts`, `src/App.vue`, `src/style.css`, `src/components/HelloWorld.vue`, `src/components/HeroSequence.vue` y los tres `tsconfig*.json`. La única diferencia intencionada está en `vite.config.ts`: `vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === 'scroll-sequence' } } })`, para que Vue trate `<scroll-sequence>` como Web Component y no muestre en desarrollo el aviso `Failed to resolve component: scroll-sequence` que da el original. Se conservan la plantilla de bienvenida de Vite bajo `<HeroSequence />`, `<scroll-sequence>` con la URL `/sequence/manifest.json` y los estilos de `@scrollframe/element`. No se versionan `README.md`, `.vscode/`, `.gitignore`, `package.json`, `package-lock.json`, `node_modules/`, `dist/`, `.git`, el favicon, `icons.svg`, `src/assets/` ni la secuencia. La carpeta `vue/` sigue ignorada y sin cambios.
+
+- **Requisito previo:** la carpeta local `vue/` con `package.json`, `node_modules/` ya instalado (con los `.tgz` de `.cli/local-0.5/`), `public/sequence/`, `public/favicon.svg`, `public/icons.svg` y `src/assets/` (`hero.png`, `vite.svg`, `vue.svg`). Un clon limpio todavía no puede construir la demo.
+- **Preparar:** `node demos/vue/stage.mjs` copia los archivos versionados y solo esos ocho recursos locales a `dist/vue/`, que está ignorada. Solo usa módulos de Node, sin dependencias, y no instala ni compila. No copia `dist/` ni los fuentes originales de `vue/`. Nunca borra: sobrescribe lo copiado, conserva los demás archivos de `dist/vue/` y recrea los enlaces de `node_modules/.bin` con su ruta relativa. Si falta un recurso, termina con código 1 sin escribir nada e indica en stderr las rutas que faltan.
+  - `--source <dir>`: carpeta con los recursos locales. Por defecto, `vue/`.
+  - `--out <dir>`: carpeta de destino. Por defecto, `dist/vue/`.
+- **Validación de la tarea 06:** en Chrome, los seis SHA-256 del canvas y la geometría coincidieron con el original al 0 %, 50 % y 100 % del scroll en 390 × 844 y 1366 × 768. Los cuatro pósteres WebP respondieron; el póster aparece tras ejecutar JavaScript, no en el HTML inicial. En desarrollo se montó el canvas sin el aviso `Failed to resolve component: scroll-sequence` de la demo original.
+- **Construir:** `npm run build --prefix dist/vue` ejecuta `vue-tsc -b && vite build` sobre la copia y deja el resultado en `dist/vue/dist/`. No ejecutar el build dentro de `vue/`.
+- **Servir:** `npm run dev --prefix dist/vue -- --port 5174 --strictPort` y abrir http://localhost:5174/. Para el build, servir solo `dist/vue/dist/`, nunca `dist/vue/`, que contiene las dependencias.
+- **Prueba:** `node --test demos/vue/stage.test.mjs` prepara la demo dos veces en un directorio temporal y comprueba la salida exacta del comando, que los archivos versionados y los recursos locales se copian idénticos, que no se copian `dist/`, `.git`, `.vscode/`, `.gitignore`, `README.md`, `package-lock.json` ni los fuentes originales, que los enlaces de `.bin` siguen siendo relativos y apuntan dentro de la copia, que la preparación no borra archivos ni sustituye una ruta existente y que, si faltan recursos, falla sin crear la carpeta de destino. Solo usa una copia sintética mínima generada en el directorio temporal del sistema (texto, sin binarios), por lo que funciona en un clon limpio.
+- **Conflictos:** si la ruta de un enlace ya contiene otro archivo o enlace distinto, el comando se detiene sin borrarlo. Usar un destino nuevo con `--out`.
+- **Limitaciones:** la prueba no compila, no abre un navegador ni comprueba el scroll; el build y la comparación visual se verifican aparte. Sustituir los `.tgz` locales por `@scrollframe/element` desde npm, versionar `package.json` con su lockfile y verificar desde un clon limpio siguen pendientes.
+
 ## Migración segura desde los repositorios anidados
 
 Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con cambios en el índice o sin seguimiento. Hasta revisarla, una demo no entra en el repositorio público.
@@ -134,7 +149,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [x] Migrar la demo React a `demos/react/` sin mover los originales, con las dependencias y la secuencia locales copiadas a `dist/react/`. Ver [Demo React migrada](#demo-react-migrada).
 - [x] Migrar la demo Next.js a `demos/next/` sin mover los originales, con las dependencias, la secuencia, los iconos y el favicon locales copiados a `dist/next/`. Ver [Demo Next.js migrada](#demo-nextjs-migrada).
 - [x] Migrar la demo Angular a `demos/angular/` sin mover los originales, con las dependencias, la secuencia y el favicon locales copiados a `dist/angular/`. Ver [Demo Angular migrada](#demo-angular-migrada).
-- [ ] Migrar Vue desde su repositorio anidado según la [migración segura](#migración-segura-desde-los-repositorios-anidados), sin copiar `.git`, dependencias instaladas ni salidas generadas.
+- [x] Migrar la demo Vue a `demos/vue/` sin mover los originales, con las dependencias, la secuencia, el favicon, los iconos y los recursos de la plantilla locales copiados a `dist/vue/`. Ver [Demo Vue migrada](#demo-vue-migrada).
 - [ ] Sustituir los `.tgz` locales y los archivos JS/CSS copiados de la demo HTML por las versiones estables de npm, fijadas en los lockfiles.
 - [ ] Permitir construir una preview con los paquetes de un commit explícito de Scrollframe sin editar las demos ni cambiar los lockfiles de producción.
 - [ ] Verificar desde un clon limpio que se pueden instalar y ejecutar las cinco demos. Registrar el comando reproducible.
