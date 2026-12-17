@@ -4,7 +4,7 @@
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
-**Estado:** inventario inicial registrado y demos HTML y React migradas a `demos/html/` y `demos/react/` como paso intermedio. Siguiente paso: migrar Next.js, Angular y Vue sin perder el trabajo local. La instalación limpia sin paquetes locales sigue pendiente.
+**Estado:** inventario inicial registrado y demos HTML, React y Next.js migradas a `demos/html/`, `demos/react/` y `demos/next/` como paso intermedio. Siguiente paso: migrar Angular y Vue sin perder el trabajo local. La instalación limpia sin paquetes locales sigue pendiente.
 
 ## Flujo de trabajo
 
@@ -43,12 +43,12 @@ Desde la raíz, abrir una terminal por demo. Cada servidor sirve su aplicación 
 | Demo | Comando con dependencias instaladas | URL local |
 | --- | --- | --- |
 | React | `node demos/react/stage.mjs && npm run build --prefix dist/react && python3 -m http.server 5173 --bind 127.0.0.1 --directory dist/react/dist` | http://127.0.0.1:5173/ |
-| Next.js | `cd next && npm run dev -- --port 3000` | http://localhost:3000/ |
+| Next.js | `node demos/next/stage.mjs && npm run build --prefix dist/next && npm start --prefix dist/next -- --port 3000` | http://localhost:3000/ |
 | Angular | `cd angular && npm start -- --port 4200` | http://localhost:4200/ |
 | Vue | `cd vue && npm run dev -- --port 5174 --strictPort` | http://localhost:5174/ |
 | HTML | `node demos/html/stage.mjs && python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/html` | http://127.0.0.1:8080/ |
 
-Las demos HTML y React se sirven desde las copias del repositorio; ver [Demo HTML migrada](#demo-html-migrada) y [Demo React migrada](#demo-react-migrada). Los servidores anteriores desde `html/` y `react/` siguen funcionando mientras se conserven las carpetas originales.
+Las demos HTML, React y Next.js se sirven desde las copias del repositorio; ver [Demo HTML migrada](#demo-html-migrada), [Demo React migrada](#demo-react-migrada) y [Demo Next.js migrada](#demo-nextjs-migrada). Los servidores anteriores desde `html/`, `react/` y `next/` siguen funcionando mientras se conserven las carpetas originales.
 
 - **Dependencias:** si falta `node_modules`, ejecutar `npm ci` dentro de la demo correspondiente. Las cuatro aplicaciones requieren `@scrollframe/core` y `@scrollframe/react` o `@scrollframe/element` en archivos `.tgz` versión `0.3.0` de `.cli/local-0.5/`, que no se versionan. La demo HTML usa `index.global.js` y `scroll-sequence.css` locales, sin npm.
 - **Recursos:** comprobar que `/sequence/manifest.json` responde en cada servidor y que la imagen avanza al hacer scroll. Los cinco manifiestos locales coinciden; están en `public/sequence/` salvo en HTML, donde se sirven desde `html/sequence/`.
@@ -83,6 +83,21 @@ Segunda demo migrada, con el mismo paso intermedio que HTML. `demos/react/` vers
 - **Comparación en Chrome (tarea 03):** tras compilar ambas versiones, coincidieron la geometría del scroll y los SHA-256 de los seis PNG del canvas (0 %, 50 % y 100 % en 390 × 844 y 1366 × 768).
 - **Limitaciones:** la prueba no compila, no abre un navegador ni comprueba el scroll; el build y la comparación visual se verifican aparte. Sustituir los `.tgz` locales por `@scrollframe/react` desde npm, versionar `package.json` con su lockfile y verificar desde un clon limpio siguen pendientes.
 
+## Demo Next.js migrada
+
+Tercera demo migrada, con el mismo paso intermedio que React. `demos/next/` versiona solo los archivos activos de `next/`, copiados sin cambios: `app/layout.tsx`, `app/page.tsx`, `app/globals.css`, `app/page.module.css`, `components/HeroSequence.tsx`, `next.config.ts` y `tsconfig.json`. Se conservan el renderizado en servidor, `ScrollSequence` con el manifiesto importado al compilar, los estilos de la plantilla que definen la geometría de la página y las URLs absolutas (`/next.svg`, `/vercel.svg`, `/sequence/...`). No se versionan `favicon.ico`, los iconos SVG, `next-env.d.ts` (lo genera Next.js), `eslint.config.mjs`, `README.md`, `AGENTS.md`, `package.json`, `package-lock.json`, `node_modules/`, `.next/`, `.git` ni la secuencia. La carpeta `next/` sigue ignorada y sin cambios.
+
+- **Requisito previo:** la carpeta local `next/` con `package.json`, `node_modules/` ya instalado (con los `.tgz` de `.cli/local-0.5/`), `public/sequence/`, `public/next.svg`, `public/vercel.svg` y `app/favicon.ico`. Un clon limpio todavía no puede construir la demo.
+- **Preparar:** `node demos/next/stage.mjs` copia los archivos versionados y solo esos seis recursos locales a `dist/next/`, que está ignorada. Solo usa módulos de Node, sin dependencias, y no instala ni compila. No copia `.next/`, los iconos sin usar (`file.svg`, `globe.svg`, `window.svg`) ni los fuentes originales de `next/`. Nunca borra: sobrescribe lo copiado, conserva los demás archivos de `dist/next/` y recrea los enlaces de `node_modules/.bin` con su ruta relativa. Si falta un recurso, termina con código 1 sin escribir nada e indica en stderr las rutas que faltan.
+  - `--source <dir>`: carpeta con los recursos locales. Por defecto, `next/`.
+  - `--out <dir>`: carpeta de destino. Por defecto, `dist/next/`.
+- **Validación de la tarea 04:** Next.js 16.4.6 prerenderizó `/` con el póster en el HTML inicial (`loading="eager"`, `fetchpriority="high"`, 2560 × 1440). Las cuatro variantes respondieron como WebP. En Chrome coincidieron con el original la geometría y los seis SHA-256 del canvas al 0 %, 50 % y 100 % en 390 × 844 y 1366 × 768. El texto alternativo sigue siendo provisional.
+- **Construir:** `npm run build --prefix dist/next` ejecuta `next build` sobre la copia y deja `.next/` y los archivos que genera Next.js, como `next-env.d.ts`, dentro de `dist/next/`. `next/font/google` descarga las fuentes Geist durante el build, por lo que requiere red. No ejecutar el build dentro de `next/`.
+- **Servir:** `npm start --prefix dist/next -- --port 3000` ejecuta `next start` con renderizado en servidor; abrir http://localhost:3000/. La exportación estática de la tabla de arquitectura sigue pendiente.
+- **Prueba:** `node --test demos/next/stage.test.mjs` prepara la demo dos veces en un directorio temporal y comprueba la salida exacta del comando, que los archivos versionados y los recursos locales se copian idénticos, que no se copian `.next/`, `.git`, `package-lock.json`, `next-env.d.ts`, iconos sin usar ni los fuentes originales, que los enlaces de `.bin` siguen siendo relativos y apuntan dentro de la copia, que la preparación no borra archivos ni sustituye una ruta existente y que, si faltan recursos, falla sin crear la carpeta de destino. Solo usa una copia sintética mínima generada en el directorio temporal del sistema (texto, sin binarios), por lo que funciona en un clon limpio; no copia los 440 MB de `next/node_modules`.
+- **Conflictos:** si la ruta de un enlace ya contiene otro archivo o enlace distinto, el comando se detiene sin borrarlo. Usar un destino nuevo con `--out`.
+- **Limitaciones:** la prueba no compila, no abre un navegador ni comprueba el scroll; el build y la comparación visual se verifican aparte. Sustituir los `.tgz` locales por `@scrollframe/react` desde npm, versionar `package.json` con su lockfile y verificar desde un clon limpio siguen pendientes.
+
 ## Migración segura desde los repositorios anidados
 
 Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con cambios en el índice o sin seguimiento. Hasta revisarla, una demo no entra en el repositorio público.
@@ -99,7 +114,8 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [x] Inventariar las cinco demos y registrar cómo se ejecutan hoy. Ver [Ejecución local actual](#ejecución-local-actual).
 - [x] Migrar la demo HTML a `demos/html/` sin mover los originales y con los recursos locales copiados a `dist/html/`. Ver [Demo HTML migrada](#demo-html-migrada).
 - [x] Migrar la demo React a `demos/react/` sin mover los originales, con las dependencias y la secuencia locales copiadas a `dist/react/`. Ver [Demo React migrada](#demo-react-migrada).
-- [ ] Migrar Next.js, Angular y Vue desde sus repositorios anidados según la [migración segura](#migración-segura-desde-los-repositorios-anidados), sin copiar `.git`, dependencias instaladas ni salidas generadas.
+- [x] Migrar la demo Next.js a `demos/next/` sin mover los originales, con las dependencias, la secuencia, los iconos y el favicon locales copiados a `dist/next/`. Ver [Demo Next.js migrada](#demo-nextjs-migrada).
+- [ ] Migrar Angular y Vue desde sus repositorios anidados según la [migración segura](#migración-segura-desde-los-repositorios-anidados), sin copiar `.git`, dependencias instaladas ni salidas generadas.
 - [ ] Sustituir los `.tgz` locales y los archivos JS/CSS copiados de la demo HTML por las versiones estables de npm, fijadas en los lockfiles.
 - [ ] Permitir construir una preview con los paquetes de un commit explícito de Scrollframe sin editar las demos ni cambiar los lockfiles de producción.
 - [ ] Verificar desde un clon limpio que se pueden instalar y ejecutar las cinco demos. Registrar el comando reproducible.
