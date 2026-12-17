@@ -1,0 +1,41 @@
+/* Minimal subset of react/src/index.css: page colours and the #root frame that
+   positions the sequence. The Vite template styles (App.css, headings, code)
+   are unused by the demo and were not migrated. */
+:root {
+  --text: #6b6375;
+  --bg: #fff;
+  --border: #e5e4e7;
+
+  font: 18px/145% system-ui, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+
+  @media (max-width: 1024px) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #9ca3af;
+    --bg: #16171d;
+    --border: #2e303a;
+  }
+}
+
+#root {
+  width: 1126px;
+  max-width: 100%;
+  margin: 0 auto;
+  text-align: center;
+  border-inline: 1px solid var(--border);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}

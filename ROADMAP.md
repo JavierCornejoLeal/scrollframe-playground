@@ -4,7 +4,7 @@
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
-**Estado:** inventario inicial registrado y demo HTML migrada a `demos/html/` como paso intermedio. Siguiente paso: migrar las demás demos sin perder el trabajo local. La instalación limpia sin paquetes locales sigue pendiente.
+**Estado:** inventario inicial registrado y demos HTML y React migradas a `demos/html/` y `demos/react/` como paso intermedio. Siguiente paso: migrar Next.js, Angular y Vue sin perder el trabajo local. La instalación limpia sin paquetes locales sigue pendiente.
 
 ## Flujo de trabajo
 
@@ -41,13 +41,13 @@ Desde la raíz, abrir una terminal por demo. Cada servidor sirve su aplicación 
 
 | Demo | Comando con dependencias instaladas | URL local |
 | --- | --- | --- |
-| React | `cd react && npm run dev -- --port 5173 --strictPort` | http://localhost:5173/ |
+| React | `node demos/react/stage.mjs && npm run build --prefix dist/react && python3 -m http.server 5173 --bind 127.0.0.1 --directory dist/react/dist` | http://127.0.0.1:5173/ |
 | Next.js | `cd next && npm run dev -- --port 3000` | http://localhost:3000/ |
 | Angular | `cd angular && npm start -- --port 4200` | http://localhost:4200/ |
 | Vue | `cd vue && npm run dev -- --port 5174 --strictPort` | http://localhost:5174/ |
 | HTML | `node demos/html/stage.mjs && python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/html` | http://127.0.0.1:8080/ |
 
-La demo HTML se sirve desde la página del repositorio; ver [Demo HTML migrada](#demo-html-migrada). El servidor anterior desde `html/` sigue funcionando mientras se conserve la carpeta original.
+Las demos HTML y React se sirven desde las copias del repositorio; ver [Demo HTML migrada](#demo-html-migrada) y [Demo React migrada](#demo-react-migrada). Los servidores anteriores desde `html/` y `react/` siguen funcionando mientras se conserven las carpetas originales.
 
 - **Dependencias:** si falta `node_modules`, ejecutar `npm ci` dentro de la demo correspondiente. Las cuatro aplicaciones requieren `@scrollframe/core` y `@scrollframe/react` o `@scrollframe/element` en archivos `.tgz` versión `0.3.0` de `.cli/local-0.5/`, que no se versionan. La demo HTML usa `index.global.js` y `scroll-sequence.css` locales, sin npm.
 - **Recursos:** comprobar que `/sequence/manifest.json` responde en cada servidor y que la imagen avanza al hacer scroll. Los cinco manifiestos locales coinciden; están en `public/sequence/` salvo en HTML, donde se sirven desde `html/sequence/`.
@@ -67,6 +67,21 @@ Primera demo migrada, en un paso intermedio. `demos/html/index.html` es una copi
 - **Comparación en Chrome (tarea 02):** los PNG del canvas original y migrado tuvieron el mismo SHA-256 al 0 %, 50 % y 100 % del scroll en 390 × 844 y 1366 × 768. Es una comprobación puntual, no una medición de rendimiento.
 - **Limitaciones:** `hero-sequence.html` no se migra porque carga la librería desde un CDN. La prueba no abre un navegador ni comprueba el scroll. Sustituir los recursos locales por `@scrollframe/element` desde npm y verificar desde un clon limpio siguen pendientes.
 
+## Demo React migrada
+
+Segunda demo migrada, con el mismo paso intermedio que HTML. `demos/react/` versiona solo los archivos activos de `react/`: `index.html`, `src/main.tsx`, `src/App.tsx`, `src/components/HeroSequence.tsx`, la configuración de Vite y los tres `tsconfig*.json`, copiados sin cambios salvo `App.tsx`, que ya no importa `App.css`. `src/index.css` conserva solo los colores claro y oscuro y el marco de `#root` (ancho máximo de 1126 px, bordes laterales, `min-height: 100svh`, columna flex y centrado); se descartan los estilos de la plantilla de Vite, que la demo no usa. No se versionan `App.tsx.save`, `App.css`, `src/assets/`, `icons.svg`, `README.md`, `.oxlintrc.json`, `package.json`, `package-lock.json`, `node_modules/`, `.git` ni la secuencia. La carpeta `react/` sigue ignorada y sin cambios.
+
+- **Requisito previo:** la carpeta local `react/` con `package.json`, `node_modules/` ya instalado (con los `.tgz` de `.cli/local-0.5/`) y `public/sequence/` y `public/favicon.svg`. Un clon limpio todavía no puede construir la demo.
+- **Preparar:** `node demos/react/stage.mjs` copia los archivos versionados y solo esos cuatro recursos locales a `dist/react/`, que está ignorada. Solo usa módulos de Node, sin dependencias, y no instala ni compila. Nunca borra: sobrescribe lo copiado, conserva los demás archivos de `dist/react/` y recrea los enlaces de `node_modules/.bin` con su ruta relativa para que apunten dentro de la copia. Si falta un recurso, termina con código 1 sin escribir nada e indica en stderr las rutas que faltan.
+  - `--source <dir>`: carpeta con los recursos locales. Por defecto, `react/`.
+  - `--out <dir>`: carpeta de destino. Por defecto, `dist/react/`.
+- **Construir:** `npm run build --prefix dist/react` ejecuta `tsc -b && vite build` sobre la copia y deja el resultado en `dist/react/dist/`. No ejecutar el build dentro de `react/`.
+- **Servir:** `python3 -m http.server 5173 --bind 127.0.0.1 --directory dist/react/dist` y abrir http://127.0.0.1:5173/. Servir solo `dist/react/dist/`, nunca `dist/react/`, que contiene las dependencias.
+- **Prueba:** `node --test demos/react/stage.test.mjs` prepara la demo dos veces en un directorio temporal y comprueba la salida exacta del comando, que los archivos versionados y los recursos locales se copian idénticos, que no se copian `.git`, `package-lock.json`, `App.tsx.save` ni otros archivos fuera de la lista, que los enlaces de `.bin` siguen siendo relativos y apuntan dentro de la copia, que la preparación no borra archivos y que, si faltan recursos, falla sin crear la carpeta de destino. Siempre se ejecuta con una copia sintética mínima generada en el directorio temporal del sistema (texto, sin binarios), por lo que funciona en un clon limpio; si existe `react/`, repite las comprobaciones con los recursos reales.
+- **Conflictos:** si la ruta de un enlace ya contiene otro archivo o enlace distinto, el comando se detiene sin borrarlo. Usar un destino nuevo con `--out`.
+- **Comparación en Chrome (tarea 03):** tras compilar ambas versiones, coincidieron la geometría del scroll y los SHA-256 de los seis PNG del canvas (0 %, 50 % y 100 % en 390 × 844 y 1366 × 768).
+- **Limitaciones:** la prueba no compila, no abre un navegador ni comprueba el scroll; el build y la comparación visual se verifican aparte. Sustituir los `.tgz` locales por `@scrollframe/react` desde npm, versionar `package.json` con su lockfile y verificar desde un clon limpio siguen pendientes.
+
 ## Migración segura desde los repositorios anidados
 
 Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con cambios en el índice o sin seguimiento. Hasta revisarla, una demo no entra en el repositorio público.
@@ -82,7 +97,8 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 - [x] Inventariar las cinco demos y registrar cómo se ejecutan hoy. Ver [Ejecución local actual](#ejecución-local-actual).
 - [x] Migrar la demo HTML a `demos/html/` sin mover los originales y con los recursos locales copiados a `dist/html/`. Ver [Demo HTML migrada](#demo-html-migrada).
-- [ ] Migrar React, Next.js, Angular y Vue desde sus repositorios anidados según la [migración segura](#migración-segura-desde-los-repositorios-anidados), sin copiar `.git`, dependencias instaladas ni salidas generadas.
+- [x] Migrar la demo React a `demos/react/` sin mover los originales, con las dependencias y la secuencia locales copiadas a `dist/react/`. Ver [Demo React migrada](#demo-react-migrada).
+- [ ] Migrar Next.js, Angular y Vue desde sus repositorios anidados según la [migración segura](#migración-segura-desde-los-repositorios-anidados), sin copiar `.git`, dependencias instaladas ni salidas generadas.
 - [ ] Sustituir los `.tgz` locales y los archivos JS/CSS copiados de la demo HTML por las versiones estables de npm, fijadas en los lockfiles.
 - [ ] Permitir construir una preview con los paquetes de un commit explícito de Scrollframe sin editar las demos ni cambiar los lockfiles de producción.
 - [ ] Verificar desde un clon limpio que se pueden instalar y ejecutar las cinco demos. Registrar el comando reproducible.
