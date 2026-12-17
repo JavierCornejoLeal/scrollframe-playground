@@ -1,0 +1,9 @@
+{
+  "name": "scrollframe-demo-html",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": {
+    "@scrollframe/core": "0.5.0",
+    "@scrollframe/element": "0.5.0"
+  }
+}
