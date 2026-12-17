@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,6 +110,42 @@ test('rechaza una secuencia inexistente o sin manifest.json', (t) => {
   assertRejected(repo, run(repo, 'react', 'nope'), 'No existe la carpeta de secuencia: nope');
   const empty = setup(t, 'react', { sequence: ['desktop/0001.webp'] });
   assertRejected(empty, run(empty, 'react', 'seq'), 'Falta el manifest de la secuencia: seq/manifest.json');
+});
+
+test('rechaza una secuencia sin frames WebP sin escribir', (t) => {
+  const repo = setup(t, 'react', { sequence: ['manifest.json', 'desktop/notes.txt'] });
+  assertRejected(repo, run(repo, 'react', 'seq'), 'La secuencia no contiene frames WebP: seq');
+});
+
+test('sigue enlaces simbólicos de la secuencia y copia archivos reales', (t) => {
+  const repo = setup(t, 'react', { sequence: [] });
+  write(join(repo, 'frames/manifest.json'));
+  write(join(repo, 'frames/desktop/0001.webp'));
+  mkdirSync(join(repo, 'seq'));
+  symlinkSync(join(repo, 'frames/manifest.json'), join(repo, 'seq/manifest.json'));
+  symlinkSync(join(repo, 'frames/desktop'), join(repo, 'seq/desktop'));
+  symlinkSync(join(repo, 'seq'), join(repo, 'linked-seq'));
+  assert.equal(run(repo, 'react', 'linked-seq').status, 0);
+  const frame = join(repo, 'dist/npm/react/public/sequence/desktop/0001.webp');
+  assert.equal(lstatSync(frame).isFile(), true);
+  assert.equal(readFileSync(frame, 'utf8'), join(repo, 'frames/desktop/0001.webp'));
+});
+
+test('copia entradas requeridas que son enlaces simbólicos', (t) => {
+  const repo = setup(t, 'react', { omit: ['src/main.tsx'] });
+  write(join(repo, 'shared/main.tsx'), 'linked source');
+  rmSync(join(repo, 'demos/react/src'), { recursive: true, force: true });
+  mkdirSync(join(repo, 'demos/react/src'));
+  symlinkSync(join(repo, 'shared/main.tsx'), join(repo, 'demos/react/src/main.tsx'));
+  assert.equal(run(repo, 'react', 'seq').status, 0);
+  assert.equal(readFileSync(join(repo, 'dist/npm/react/src/main.tsx'), 'utf8'), 'linked source');
+});
+
+test('omite dependencias y salidas anidadas dentro de carpetas permitidas', (t) => {
+  const repo = setup(t);
+  for (const file of ['src/node_modules/pkg/index.js', 'src/dist/app.js', 'src/.DS_Store']) write(join(repo, 'demos/react', file));
+  assert.equal(run(repo, 'react', 'seq').status, 0);
+  assert.deepEqual(files(join(repo, 'dist/npm/react/src')), ['main.tsx']);
 });
 
 test('rechaza entradas requeridas ausentes sin escribir', (t) => {

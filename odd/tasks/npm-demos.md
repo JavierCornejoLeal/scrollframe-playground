@@ -19,6 +19,6 @@ L5. Cadena con rama de integración (recomendada)
 L6. Subir ramas y abrir PRs sin fusionar
 L7. Split 664f95b into HTML, Vue, React, Next.js, Angular and shared preparation. The original aggregate commit stays local. Review each lockfile with its own manifest. Merge children from the last to the first only after separate authorization.
 L8. Revisalo porfavor ahora con el claude que el codex se acabo
-L9. Reviewer profiles switched to anthropic/claude-opus-5-5 in ~/.gentle-shell/agent/subagents.json (backup subagents.json.bak-codex).
+L9. Native review lenses switched from Codex to Claude in the local harness configuration.
 L10. Next.js and Angular lockfiles exceed the review context alone. User chose: Revisión de Claude sin lockfile y lockfile por test (recomendado). Lockfiles validated by npm-demos.test.mjs, npm ci and verifier; no model review for those two commits.
 L11. Review advisory R3-001: demo packages named like their dependency (ENOSELF). Renamed to scrollframe-demo-<name> with RED/GREEN test.

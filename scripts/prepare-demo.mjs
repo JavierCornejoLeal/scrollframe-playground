@@ -6,7 +6,7 @@
 // demos/html/node_modules/@scrollframe/element (run npm ci --prefix demos/html first).
 //
 // Usage: node scripts/prepare-demo.mjs <html|react|next|angular|vue> <path-to-sequence>
-import { copyFileSync, lstatSync, mkdirSync, readdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,7 +32,9 @@ function fail(message) {
   process.exit(1);
 }
 
-const stat = (path) => lstatSync(path, { throwIfNoEntry: false });
+// Follows symlinks, so linked inputs are validated and copied as real files.
+const stat = (path) => statSync(path, { throwIfNoEntry: false });
+const VARIANTS = ['mobile', 'tablet', 'desktop', 'large'];
 const args = process.argv.slice(2);
 if (args.length !== 2) fail('Uso: node scripts/prepare-demo.mjs <html|react|next|angular|vue> <ruta-a-secuencia>');
 const [name, sequenceArg] = args;
@@ -49,17 +51,28 @@ if (!stat(sequence)?.isDirectory()) fail(`No existe la carpeta de secuencia: ${s
 if (!stat(join(sequence, 'manifest.json'))?.isFile()) {
   fail(`Falta el manifest de la secuencia: ${join(sequenceArg, 'manifest.json')}`);
 }
+const frames = VARIANTS.flatMap((variant) => {
+  const dir = join(sequence, variant);
+  if (!stat(dir)?.isDirectory()) return [];
+  return readdirSync(dir)
+    .filter((entry) => entry.endsWith('.webp') && stat(join(dir, entry))?.isFile())
+    .map((entry) => join(variant, entry));
+});
+if (frames.length === 0) fail(`La secuencia no contiene frames WebP: ${sequenceArg}`);
 
-// Overwrites copied files on repeat runs; regular files and directories only.
+const mediaPath = name === 'html' ? 'sequence' : 'public/sequence';
+
+// Overwrites copied files on repeat runs. Symlinks are followed and written as real files.
 function copy(from, to, path = '') {
   const stats = stat(from);
-  if (stats.isDirectory()) {
+  if (stats?.isDirectory()) {
     mkdirSync(to, { recursive: true });
     for (const entry of readdirSync(from)) {
       const child = path ? `${path}/${entry}` : entry;
-      if (!SKIP.has(entry) && child !== 'public/sequence') copy(join(from, entry), join(to, entry), child);
+      // The sequence comes only from the CLI argument, never from the demo folder.
+      if (!SKIP.has(entry) && child !== mediaPath) copy(join(from, entry), join(to, entry), child);
     }
-  } else if (stats.isFile()) {
+  } else if (stats?.isFile()) {
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(from, to);
   }
@@ -69,22 +82,16 @@ const relativeOut = `dist/npm/${name}`;
 const out = join(root, relativeOut);
 const present = [...required, ...optional.filter((path) => stat(join(root, 'demos', name, path)))];
 for (const path of present) {
-  // html only ships index.html, the element JS/CSS (flattened) and the sequence.
+  // html only ships index.html and the element JS/CSS, flattened by basename. Keep those
+  // basenames unique and never allowlist a directory for html.
   copy(join(root, 'demos', name, path), join(out, name === 'html' ? basename(path) : path), path);
 }
-// The source directory may also contain the private video or unrelated files.
-const media = join(out, name === 'html' ? 'sequence' : 'public/sequence');
+// Only the manifest and the WebP frames found above; the source folder may also hold
+// the private video or unrelated files.
+const media = join(out, mediaPath);
 mkdirSync(media, { recursive: true });
 copyFileSync(join(sequence, 'manifest.json'), join(media, 'manifest.json'));
-for (const variant of ['mobile', 'tablet', 'desktop', 'large']) {
-  const dir = join(sequence, variant);
-  if (!stat(dir)?.isDirectory()) continue;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith('.webp')) {
-      copy(join(dir, entry.name), join(media, variant, entry.name));
-    }
-  }
-}
+for (const frame of frames) copy(join(sequence, frame), join(media, frame));
 
 console.log(`Demo ${name} preparada en ${relativeOut}`);
 console.log(name === 'html'
