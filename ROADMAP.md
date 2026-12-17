@@ -8,6 +8,7 @@
 
 ## Flujo de trabajo
 
+- Tarea 04 (Next.js): revisar primero las fuentes y luego la preparación con sus pruebas. Integrar ambas partes juntas mediante `feat/playground-04-next`.
 - Crear una rama por tarea desde `origin/main` actualizado. La tarea 01 corresponde a `docs/playground-01-inventory`.
 - Incluir las pruebas de cada cambio de comportamiento en la misma rama. Para documentación, comprobar los datos y comandos descritos.
 - Preparar una PR por tarea con el alcance, las comprobaciones realizadas y las pendientes. Revisar la PR y esperar a que pase CI antes de integrarla.
