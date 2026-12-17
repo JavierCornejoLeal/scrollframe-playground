@@ -4,7 +4,7 @@
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
-**Estado:** inventario inicial registrado y las cinco demos (HTML, React, Next.js, Angular y Vue) migradas a `demos/html/`, `demos/react/`, `demos/next/`, `demos/angular/` y `demos/vue/` como paso intermedio. Siguiente paso: sustituir los `.tgz` locales y los archivos JS/CSS copiados de HTML por las versiones estables de npm. La instalación limpia sin paquetes locales sigue pendiente.
+**Estado:** las cinco demos tienen manifiestos privados y lockfiles con Scrollframe 0.5.0 de npm. La secuencia de prueba sigue siendo local. La automatización de previews y el despliegue no están configurados.
 
 ## Flujo de trabajo
 
@@ -37,6 +37,33 @@ Un único proyecto de Vercel serviría el selector y cinco aplicaciones compilad
 PHP queda fuera de esta primera versión: `php/index.php` es un marcador de posición. Agregar nuevas rutas cuando exista una integración funcional que podamos probar.
 
 ## Ejecución local actual
+
+Usar Node 24 y npm 12 desde la raíz. La única entrada externa de datos es una carpeta local con `manifest.json`, pósteres y frames. No subirla ni subir el MP4. Conservarla fuera del árbol de salida. Si ya existe la demo HTML original, se puede usar `SEQUENCE="$PWD/html/sequence"`.
+
+```sh
+# Ajustar la ruta a la secuencia local
+SEQUENCE=/ruta/absoluta/sequence
+npm ci --prefix demos/html --ignore-scripts
+node scripts/prepare-demo.mjs html "$SEQUENCE"
+
+for demo in react vue angular next; do
+  node scripts/prepare-demo.mjs "$demo" "$SEQUENCE" &&
+    npm ci --prefix "dist/npm/$demo" --ignore-scripts &&
+    npm run build --prefix "dist/npm/$demo" || break
+done
+```
+
+El comando `node scripts/prepare-demo.mjs <demo> <secuencia>` prepara cada copia en `dist/npm/<demo>`. HTML obtiene el JS y CSS del paquete instalado. Next.js necesita red para Geist. No se usa `.cli/` ni se copian las instalaciones originales. Las copias de la secuencia en cada salida son temporales; el despliegue compartido sigue pendiente.
+
+Servir cada demo en la raíz de su propio servidor. Para las estáticas usar `python3 -m http.server 8080 --bind 127.0.0.1 --directory <directorio>` con uno de estos directorios: `dist/npm/html`, `dist/npm/react/dist`, `dist/npm/vue/dist` o `dist/npm/angular/dist/angular/browser`. Para Next.js usar `npm start --prefix dist/npm/next -- --hostname 127.0.0.1 --port 3000`. No servir el árbol de dependencias.
+
+Pruebas: `node --test scripts/*.test.mjs demos/*/stage.test.mjs`. Las pruebas sintéticas no sustituyen el build ni la comprobación del scroll con la secuencia real.
+
+**Validación de la tarea 07:** en una copia de los archivos versionados con una secuencia local externa, las cinco demos cargaron y mostraron tres frames distintos al desplazar en Chrome (390 × 844 y 1366 × 768). Solo HTML y Next.js incluyeron el póster en la respuesta inicial. Se copian el manifiesto y los WebP de `mobile`, `tablet`, `desktop` y `large`, no el vídeo. Los paquetes privados se llaman `scrollframe-demo-<demo>` para no coincidir con sus dependencias (npm `ENOSELF`). Los lockfiles de Next.js y Angular superan el contexto del revisor de modelos; los validan las pruebas, `npm ci` y el verificador. La preparación no limpia archivos antiguos; usar una salida nueva para cambiar de secuencia.
+
+## Referencia histórica de las migraciones 02–06
+
+Los comandos `stage.mjs` que siguen reproducen la integración antigua con carpetas locales. Los requisitos y las limitaciones de estas secciones describen esas versiones, no el flujo npm de la tarea 07.
 
 Este inventario describe la copia local del repositorio. Las demos existen en disco, pero **todavía no se publican**: `.gitignore` excluye `angular/`, `html/`, `next/`, `php/`, `react/` y `vue/`, junto con `.cli/`, `scrollframe`, `hero.mp4`, `node_modules/` y las salidas generadas. La tarea 01 solo versiona `.gitignore` y este plan.
 
@@ -150,7 +177,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [x] Migrar la demo Next.js a `demos/next/` sin mover los originales, con las dependencias, la secuencia, los iconos y el favicon locales copiados a `dist/next/`. Ver [Demo Next.js migrada](#demo-nextjs-migrada).
 - [x] Migrar la demo Angular a `demos/angular/` sin mover los originales, con las dependencias, la secuencia y el favicon locales copiados a `dist/angular/`. Ver [Demo Angular migrada](#demo-angular-migrada).
 - [x] Migrar la demo Vue a `demos/vue/` sin mover los originales, con las dependencias, la secuencia, el favicon, los iconos y los recursos de la plantilla locales copiados a `dist/vue/`. Ver [Demo Vue migrada](#demo-vue-migrada).
-- [ ] Sustituir los `.tgz` locales y los archivos JS/CSS copiados de la demo HTML por las versiones estables de npm, fijadas en los lockfiles.
+- [x] Sustituir los `.tgz` locales y los archivos JS/CSS copiados de la demo HTML por las versiones estables de npm, fijadas en los lockfiles.
 - [ ] Permitir construir una preview con los paquetes de un commit explícito de Scrollframe sin editar las demos ni cambiar los lockfiles de producción.
 - [ ] Verificar desde un clon limpio que se pueden instalar y ejecutar las cinco demos. Registrar el comando reproducible.
 
