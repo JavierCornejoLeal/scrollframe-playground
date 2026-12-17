@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>scrollframe test: plain HTML</title>
+<link rel="stylesheet" href="/scroll-sequence.css" />
+<script src="/index.global.js" defer></script>
+  </head>
+  <body>
+    <p>Content before the sequence.</p>
+    <!-- 2. Where the sequence goes (the poster is already in the HTML, so it shows before any script runs): -->
+<scroll-sequence src="/sequence/manifest.json" alt="Describe the scene for search engines and screen readers" style="--sf-scroll-length:630vh">
+  <div data-sf-stage="" style="position:sticky;top:0;height:100svh;overflow:hidden"><picture><source media="(max-aspect-ratio: 600/1000)" srcset="/sequence/mobile/poster.webp" width="1296" height="2160" type="image/webp"><source media="(max-aspect-ratio: 800/1000)" srcset="/sequence/tablet/poster.webp" width="1440" height="1800" type="image/webp"><source media="(max-width: 1920px)" srcset="/sequence/desktop/poster.webp" width="1920" height="1080" type="image/webp"><img src="/sequence/large/poster.webp" alt="Describe the scene for search engines and screen readers" width="2560" height="1440" loading="eager" fetchpriority="high" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></picture></div>
+</scroll-sequence>
+
+    <p style="height: 120vh">Content after the sequence.</p>
+  </body>
+</html>
