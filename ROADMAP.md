@@ -4,7 +4,7 @@
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
-**Estado:** inventario inicial registrado. Siguiente paso: migrar las demos al repositorio sin perder el trabajo local. La instalación limpia sin paquetes locales sigue pendiente.
+**Estado:** inventario inicial registrado y demo HTML migrada a `demos/html/` como paso intermedio. Siguiente paso: migrar las demás demos sin perder el trabajo local. La instalación limpia sin paquetes locales sigue pendiente.
 
 ## Flujo de trabajo
 
@@ -45,12 +45,27 @@ Desde la raíz, abrir una terminal por demo. Cada servidor sirve su aplicación 
 | Next.js | `cd next && npm run dev -- --port 3000` | http://localhost:3000/ |
 | Angular | `cd angular && npm start -- --port 4200` | http://localhost:4200/ |
 | Vue | `cd vue && npm run dev -- --port 5174 --strictPort` | http://localhost:5174/ |
-| HTML | `cd html && python3 -m http.server 8080 --bind 127.0.0.1` | http://127.0.0.1:8080/ |
+| HTML | `node demos/html/stage.mjs && python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/html` | http://127.0.0.1:8080/ |
+
+La demo HTML se sirve desde la página del repositorio; ver [Demo HTML migrada](#demo-html-migrada). El servidor anterior desde `html/` sigue funcionando mientras se conserve la carpeta original.
 
 - **Dependencias:** si falta `node_modules`, ejecutar `npm ci` dentro de la demo correspondiente. Las cuatro aplicaciones requieren `@scrollframe/core` y `@scrollframe/react` o `@scrollframe/element` en archivos `.tgz` versión `0.3.0` de `.cli/local-0.5/`, que no se versionan. La demo HTML usa `index.global.js` y `scroll-sequence.css` locales, sin npm.
 - **Recursos:** comprobar que `/sequence/manifest.json` responde en cada servidor y que la imagen avanza al hacer scroll. Los cinco manifiestos locales coinciden; están en `public/sequence/` salvo en HTML, donde se sirven desde `html/sequence/`.
 - **Inventario verificado en disco:** cada demo tiene 235 frames numerados de `0000` a `0234` y un `poster.webp` en cada variante (`mobile`, `tablet`, `desktop`, `large`). Se verificaron los nombres y tamaños no nulos, no la reproducción en navegador.
 - **Carga del manifiesto:** React y Next.js importan el JSON al compilar; Angular, Vue y HTML usan la URL `/sequence/manifest.json`. Al centralizar los recursos, mantener disponible el JSON para ambos tipos de carga.
+
+## Demo HTML migrada
+
+Primera demo migrada, en un paso intermedio. `demos/html/index.html` es una copia exacta de `html/index.html`, con el mismo marcado y las mismas URLs absolutas (`/index.global.js`, `/scroll-sequence.css`, `/sequence/...`), por lo que se sirve en `/`. La carpeta `html/`, incluido su `.git`, sigue ignorada y sin cambios; no se ha movido ningún original.
+
+- **Requisito previo:** la carpeta local `html/` con `index.global.js`, `scroll-sequence.css` y `sequence/`. No se versionan ni se descargan de un CDN; un clon limpio todavía no puede ejecutar la demo.
+- **Preparar:** `node demos/html/stage.mjs` copia la página versionada y solo esos tres recursos a `dist/html/`, que está ignorada. Solo usa módulos de Node, sin dependencias. Nunca borra: sobrescribe los archivos copiados y conserva cualquier otro que ya exista en `dist/html/`. Si falta un recurso, termina con código 1 sin escribir nada e indica en stderr las rutas que faltan.
+  - `--assets <dir>`: carpeta con `index.global.js`, `scroll-sequence.css` y `sequence/`. Por defecto, `html/`.
+  - `--out <dir>`: carpeta de destino. Por defecto, `dist/html/`.
+- **Servir:** `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/html` y abrir http://127.0.0.1:8080/.
+- **Prueba:** `node --test demos/html/stage.test.mjs` prepara la demo en un directorio temporal, la sirve por HTTP y comprueba la página, que no hay URLs remotas, que el CSS, el JS, el manifiesto, los pósteres y el primer y último frame de cada variante responden con el contenido copiado, que la preparación no borra archivos y la salida exacta del comando, también cuando faltan recursos. Ninguna prueba se omite: con `html/` presente usa los recursos reales; en un clon limpio genera en el directorio temporal del sistema una copia sintética mínima (texto, sin binarios ni archivos versionados) y repite las mismas comprobaciones HTTP. Esa copia sintética solo valida la preparación y el servido, no la librería ni los frames reales.
+- **Comparación en Chrome (tarea 02):** los PNG del canvas original y migrado tuvieron el mismo SHA-256 al 0 %, 50 % y 100 % del scroll en 390 × 844 y 1366 × 768. Es una comprobación puntual, no una medición de rendimiento.
+- **Limitaciones:** `hero-sequence.html` no se migra porque carga la librería desde un CDN. La prueba no abre un navegador ni comprueba el scroll. Sustituir los recursos locales por `@scrollframe/element` desde npm y verificar desde un clon limpio siguen pendientes.
 
 ## Migración segura desde los repositorios anidados
 
@@ -66,7 +81,8 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 ### 1. Preparar el repositorio independiente
 
 - [x] Inventariar las cinco demos y registrar cómo se ejecutan hoy. Ver [Ejecución local actual](#ejecución-local-actual).
-- [ ] Migrar cada demo desde su repositorio anidado según la [migración segura](#migración-segura-desde-los-repositorios-anidados), sin copiar `.git`, dependencias instaladas ni salidas generadas.
+- [x] Migrar la demo HTML a `demos/html/` sin mover los originales y con los recursos locales copiados a `dist/html/`. Ver [Demo HTML migrada](#demo-html-migrada).
+- [ ] Migrar React, Next.js, Angular y Vue desde sus repositorios anidados según la [migración segura](#migración-segura-desde-los-repositorios-anidados), sin copiar `.git`, dependencias instaladas ni salidas generadas.
 - [ ] Sustituir los `.tgz` locales y los archivos JS/CSS copiados de la demo HTML por las versiones estables de npm, fijadas en los lockfiles.
 - [ ] Permitir construir una preview con los paquetes de un commit explícito de Scrollframe sin editar las demos ni cambiar los lockfiles de producción.
 - [ ] Verificar desde un clon limpio que se pueden instalar y ejecutar las cinco demos. Registrar el comando reproducible.
