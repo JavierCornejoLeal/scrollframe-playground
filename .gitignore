@@ -1,0 +1,20 @@
+# Local tooling and generated files
+.DS_Store
+.atl/
+.cli/
+.worktrees/
+.env*
+node_modules/
+dist/
+.next/
+.angular/
+/scrollframe
+/hero.mp4
+
+# Existing standalone checkouts. Opt each demo in after its migration review.
+/angular/
+/html/
+/next/
+/php/
+/react/
+/vue/
