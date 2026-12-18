@@ -60,7 +60,17 @@ Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las U
 
 Los servidores usan **copias** en `dist/shared/`, no las fuentes de `demos/`. Si cambiás las fuentes, detené los servidores, ejecutá `npm run clean` y repetí `setup` antes de arrancar otra vez. Guardá cualquier cambio que quieras conservar fuera de la salida generada.
 
-En un clon limpio usá `SEQUENCE=/ruta/absoluta/sequence npm run setup`. No hace falta instalar paquetes en la raíz. `setup` ejecuta `npm ci` en `demos/html` y en las copias de los cuatro frameworks. Si falta `manifest.json`, indicá la carpeta correcta con `SEQUENCE`. Next.js descarga Geist durante el build.
+En un clon limpio usá `SEQUENCE=/ruta/absoluta/sequence npm run setup`. `setup` no necesita paquetes en la raíz; solo `frames` los usa.
+
+**Generar la secuencia desde `hero.mp4`** (opcional, explícito y solo local):
+
+```sh
+npm ci --ignore-scripts   # instala @scrollframe/cli 0.5.1, fijada en package-lock.json
+npm run frames            # crea dist/sequence (ignorada por Git)
+SEQUENCE=dist/sequence npm run setup
+```
+
+`frames` necesita `hero.mp4` en la raíz y FFmpeg. Con `--ignore-scripts` no se descarga el FFmpeg incluido en la CLI: usá uno del `PATH` o indicá su ruta con `FFMPEG_PATH=/ruta/ffmpeg npm run frames`. Ejecuta `scrollframe hero.mp4 --out <carpeta temporal> --base-url /sequence` sin terminal en la entrada, por lo que la CLI solo extrae frames: no pregunta, no instala paquetes ni escribe componentes. La CLI escribe en una carpeta nueva dentro de `dist/` y el resultado pasa a `dist/sequence` solo si termina bien y contiene `manifest.json`. Si falla o se interrumpe, se descarta esa carpeta y no queda salida parcial. Si ya existe `dist/sequence`, `frames` se niega sin tocarla; apartala o borrala para generar otra. No admite argumentos adicionales. `clean` no la elimina. `setup` ejecuta `npm ci` en `demos/html` y en las copias de los cuatro frameworks. Si falta `manifest.json`, indicá la carpeta correcta con `SEQUENCE`. Next.js descarga Geist durante el build.
 
 Para volver a preparar, detené los servidores y ejecutá `npm run clean` y después `npm run setup`. **`clean` borra todo `dist/shared/` si tiene la marca `.playground` que crea `setup`**, incluidos cambios manuales ahí. No elimina `dist/npm/`, la secuencia original ni `demos/html/node_modules/`. Si la carpeta no tiene la marca, apartala primero. No uses enlaces simbólicos en `dist` ni `dist/shared`.
 
@@ -232,7 +242,9 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 - [ ] Confirmar que `hero.mp4` (unos 82 MB) es el vídeo de referencia y definir dónde conservarlo, fuera de Git, para que CI pueda recuperarlo y verificar su integridad.
 - [x] Compartir una única copia local de la secuencia al preparar las cinco demos con `prepare-demo.mjs all`.
-- [ ] Ejecutar la CLI de Scrollframe con FFmpeg una vez por conjunto de entradas. Compartir `/sequence/manifest.json`, póster y frames entre las cinco rutas.
+- [x] Generar localmente la secuencia desde `hero.mp4` con `npm run frames` (CLI 0.5.1 fijada y FFmpeg) y usarla con `SEQUENCE=dist/sequence npm run setup`.
+- [ ] Trasladar a Scrollframe las observaciones de la CLI recogidas en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md): `sharp` con avisos de seguridad, `--yes` sin modo de solo frames y salida de configuración sin terminal.
+- [ ] Ejecutar la CLI de Scrollframe con FFmpeg una vez por conjunto de entradas en CI. Compartir `/sequence/manifest.json`, póster y frames entre las cinco rutas.
 - [ ] Invalidar la caché cuando cambien el vídeo, la configuración o la versión de la CLI. Comprobar que el despliegue no incluye cinco copias ni el MP4 original.
 
 ### 3. Preparar demos comparables
