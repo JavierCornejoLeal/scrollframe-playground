@@ -9,9 +9,12 @@ S3. “después abordar la generación automática de frames” — “Generar a
 
 ## Tasks
 T1 [done] S1 | Setup readiness and recovery | parent | 75cfa3e; 52 local tests passed
-T2 [in_progress] S2 | Server lifecycle and regression checks | parent + verifier | pending
-T3 [pending] S3 | Local generation using the published CLI | parent + verifier | pending
+T2 [done] S2 | Server lifecycle and regression checks | parent + verifier | 0b9fa5c
+T3 [in_progress] S3 | Local generation using the published CLI | parent + verifier | pending
 
 ## Log
 L1. Pues dale
 L2. Accepted recommendation: “cerrar primero los avisos de revisión y después abordar la generación automática de frames”.
+L3. Continuamos con las tareas pendientes de la ultima sesion
+L4. T2: 56 tests passed, 13 independent server tests passed on macOS, Windows untested. Review approved; follow up PID parsing, stuck descendants and grace period assertions separately.
+L5. T3: feat/playground-frame-generation. Local video decoded successfully with FFmpeg.
