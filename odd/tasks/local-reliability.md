@@ -13,8 +13,8 @@ S5. Same choice — publish servers (75cfa3e, 0b9fa5c) against main and frames o
 T1 [done] S1 | Setup readiness and recovery | parent | 75cfa3e; 52 local tests passed
 T2 [done] S2 | Server lifecycle and regression checks | parent + verifier | 0b9fa5c
 T3 [done] S3 | Local generation using the published CLI | parent + verifier | dadbda9
-T4 [in_progress] S4 | Forward SIGINT in frames, bound the interruption test, record CLI feedback | parent | pending
-T5 [pending] S5 | Publish two chained PRs without merging | parent | pending
+T4 [done] S4 | Forward SIGINT in frames, bound the interruption test, record CLI feedback | parent | 7a7a568
+T5 [in_progress] S5 | Publish two chained PRs without merging | parent | pending
 
 ## Log
 L1. Pues dale
@@ -27,3 +27,4 @@ L7. Follow-ups (advisory, not done): SIGINT sent only to the frames PID is swall
 L8. Que recomendarias tu hacer, mi idea mas que nada es aqui simplemente centrarme en hacer como tipo el playground mas que mejorar rendimiento en si del scrollframe, lo que si podemos hacer es transmitirle al scrollframe lo que falla para que lo tenga en cuenta, pasa que claro en el repo de scrollframe estoy trabajando y me preocupa digamoslo de alguna manrea molestarlo
 L9. Todo el plan (recomendado)
 L10. T4: RED reproduced (SIGINT to the frames PID only exited 0 and published). GREEN 9/9 frames tests, 65/65 suite. Real CLI with hero.mp4: SIGINT to group and to PID only both exit 1 with empty dist. Feedback stays in docs/scrollframe-feedback.md; the Scrollframe repo is not touched.
+L11. Slice boundary for publishing: servers PR = 75cfa3e..0b9fa5c (fix/playground-local-reliability → main); frames PR = dadbda9..HEAD (feat/playground-frame-generation → fix/playground-local-reliability). Native assess of fb2a51d..7a7a568: medium, review not due.
