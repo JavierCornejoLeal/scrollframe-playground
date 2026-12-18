@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import HeroSequence from "./components/HeroSequence.vue";
-import HelloWorld from './components/HelloWorld.vue'
 </script>
 
 <template>
   <HeroSequence />
-  <HelloWorld />
+  <section class="page-text">
+    <h1>Scrollframe · Vue</h1>
+    <p>This page renders the shared Scrollframe sequence with @scrollframe/element.</p>
+    <a href="/">Back to all integrations</a>
+  </section>
 </template>

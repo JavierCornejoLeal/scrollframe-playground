@@ -15,13 +15,12 @@ const stager = join(demo, 'stage.mjs');
 const TRACKED = [
   'app/globals.css',
   'app/layout.tsx',
-  'app/page.module.css',
   'app/page.tsx',
   'components/HeroSequence.tsx',
   'next.config.ts',
   'tsconfig.json',
 ];
-const LOCAL = ['package.json', 'node_modules', 'public/sequence', 'public/next.svg', 'public/vercel.svg', 'app/favicon.ico'];
+const LOCAL = ['package.json', 'node_modules', 'public/sequence', 'app/favicon.ico'];
 
 function tempDir(t, prefix) {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -80,7 +79,7 @@ test('stages the Next.js demo and repeats without deleting', (t) => {
     ]);
     assert.equal(readFileSync(join(out, 'keep.txt'), 'utf8'), 'previous', 'staging never deletes');
     assert.deepEqual(listFiles(out, 'app'), ['app/favicon.ico', ...TRACKED.filter((name) => name.startsWith('app/'))]);
-    assert.deepEqual(readdirSync(join(out, 'public')).sort(), ['next.svg', 'sequence', 'vercel.svg']);
+    assert.deepEqual(readdirSync(join(out, 'public')).sort(), ['sequence']);
     for (const name of TRACKED) assert.ok(sameFile(join(demo, name), join(out, name)), name);
     for (const name of LOCAL.filter((name) => name !== 'node_modules' && name !== 'public/sequence')) {
       assert.ok(sameFile(join(source, name), join(out, name)), name);

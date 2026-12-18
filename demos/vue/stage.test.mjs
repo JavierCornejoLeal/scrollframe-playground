@@ -15,7 +15,6 @@ const stager = join(demo, 'stage.mjs');
 const TRACKED = [
   'index.html',
   'src/App.vue',
-  'src/components/HelloWorld.vue',
   'src/components/HeroSequence.vue',
   'src/main.ts',
   'src/style.css',
@@ -29,10 +28,6 @@ const LOCAL = [
   'node_modules',
   'public/sequence',
   'public/favicon.svg',
-  'public/icons.svg',
-  'src/assets/hero.png',
-  'src/assets/vite.svg',
-  'src/assets/vue.svg',
 ];
 
 function tempDir(t, prefix) {
@@ -41,7 +36,7 @@ function tempDir(t, prefix) {
   return dir;
 }
 
-// Minimal stand-in for vue/, plus original sources and files never copied.
+// Minimal stand-in for vue/, plus original sources, template assets and files never copied.
 function writeFixture(dir) {
   const files = {
     'package.json': '{"name":"vue","scripts":{"build":"vue-tsc -b && vite build"}}\n',
@@ -94,11 +89,8 @@ test('stages the Vue demo and repeats without deleting', (t) => {
       'tsconfig.app.json', 'tsconfig.json', 'tsconfig.node.json', 'vite.config.ts',
     ]);
     assert.equal(readFileSync(join(out, 'keep.txt'), 'utf8'), 'previous', 'staging never deletes');
-    assert.deepEqual(
-      listFiles(out, 'src'),
-      [...TRACKED, ...LOCAL].filter((name) => name.startsWith('src/')).sort(),
-    );
-    assert.deepEqual(readdirSync(join(out, 'public')).sort(), ['favicon.svg', 'icons.svg', 'sequence']);
+    assert.deepEqual(listFiles(out, 'src'), TRACKED.filter((name) => name.startsWith('src/')));
+    assert.deepEqual(readdirSync(join(out, 'public')).sort(), ['favicon.svg', 'sequence']);
     for (const name of TRACKED) assert.ok(sameFile(join(demo, name), join(out, name)), name);
     for (const name of LOCAL.filter((name) => !['node_modules', 'public/sequence'].includes(name))) {
       assert.ok(sameFile(join(source, name), join(out, name)), name);
