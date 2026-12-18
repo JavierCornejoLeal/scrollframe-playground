@@ -47,21 +47,21 @@ npm ci --ignore-scripts  # instala @scrollframe/cli 0.5.1, fijada en package-loc
 npm run frames   # genera la secuencia en dist/sequence (ignorada por Git)
 npm run setup    # prepara las cinco demos con dist/sequence
 npm run dev      # cinco demos y la portada en :8000; Ctrl+C para detener todo
-npm run build    # HTML ya está preparado; compila React, Vue, Angular y Next.js
-npm run preview  # Sirve los builds en los mismos puertos; detener con Ctrl+C
+npm run build    # compila React, Vue, Angular y Next.js en sus subrutas y reúne el sitio en dist/site
+npm run preview  # Sirve dist/site en http://127.0.0.1:8000 con subrutas; detener con Ctrl+C
 npm test         # Pruebas del playground; no requiere setup
 ```
 
 Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las URLs de la tabla. Para iniciar una sola demo después de `setup` usá el comando correspondiente. Si un servidor se detiene, se cierran los demás. Al pulsar Ctrl+C, los servidores tienen dos segundos para terminar. Después se fuerza el cierre de los grupos que sigan activos. Un segundo Ctrl+C fuerza el cierre sin esperar. No ejecutes `dev` y `preview` a la vez.
 
-| Demo | Desarrollo individual | URL local |
-| --- | --- | --- |
-| Portada | — (solo con `npm run dev` o `npm run preview`) | http://127.0.0.1:8000 |
-| HTML | `npm run dev:html` | http://127.0.0.1:8080 |
-| React | `npm run dev:react` | http://127.0.0.1:5173 |
-| Next.js | `npm run dev:next` | http://127.0.0.1:3000 |
-| Angular | `npm run dev:angular` | http://127.0.0.1:4200 |
-| Vue | `npm run dev:vue` | http://127.0.0.1:5174 |
+| Demo | Desarrollo individual | URL con `npm run dev` | URL con `npm run preview` |
+| --- | --- | --- | --- |
+| Portada | — (solo con `npm run dev`) | http://127.0.0.1:8000 | http://127.0.0.1:8000/ |
+| HTML | `npm run dev:html` | http://127.0.0.1:8080 | http://127.0.0.1:8000/html/ |
+| React | `npm run dev:react` | http://127.0.0.1:5173 | http://127.0.0.1:8000/react/ |
+| Next.js | `npm run dev:next` | http://127.0.0.1:3000 | http://127.0.0.1:8000/next/ |
+| Angular | `npm run dev:angular` | http://127.0.0.1:4200 | http://127.0.0.1:8000/angular/ |
+| Vue | `npm run dev:vue` | http://127.0.0.1:5174 | http://127.0.0.1:8000/vue/ |
 
 Los servidores usan **copias** en `dist/shared/`, no las fuentes de `demos/`. Si cambiás las fuentes, detené los servidores, ejecutá `npm run clean` y repetí `setup` antes de arrancar otra vez. Guardá cualquier cambio que quieras conservar fuera de la salida generada.
 
@@ -95,7 +95,7 @@ done
 
 `all` requiere que `dist/shared/` no exista y que el sistema de archivos admita enlaces físicos. Copia una vez el manifiesto y los WebP en `dist/shared/sequence/`. Las cinco demos acceden a los mismos archivos mediante enlaces físicos en `sequence/` (HTML) o `public/sequence/` (las demás). React y Next.js pueden importar el manifiesto durante el build. No se enlaza la carpeta original ni se copia el MP4.
 
-Tratar la secuencia generada como de solo lectura: editar un archivo en el mismo lugar afecta a las cinco demos. Para repetir, apartar primero `dist/shared/`, incluso si falló la preparación. Los builds de Vite y Angular generan copias adicionales en sus salidas; la deduplicación del despliegue sigue pendiente.
+Tratar la secuencia generada como de solo lectura: editar un archivo en el mismo lugar afecta a las cinco demos. Para repetir, apartar primero `dist/shared/`, incluso si falló la preparación. Los builds de Vite, Angular y Next.js generan copias adicionales en sus salidas; `npm run build` las omite al reunir `dist/site`, que sirve una sola `sequence/`.
 
 Para preparar una sola demo se mantiene `node scripts/prepare-demo.mjs <demo> <secuencia>` con una copia independiente en `dist/npm/<demo>`. HTML obtiene el JS y CSS del paquete instalado. No se usa `.cli/` ni se copian las instalaciones originales.
 
@@ -252,7 +252,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 ### 4. Crear el selector
 
-- [x] Servir en local una página principal con enlaces a las cinco demos, lanzada junto con ellas por `npm run dev`. `setup` genera `dist/shared/home` desde `home/` con el paquete y la versión de cada `demos/<demo>/package.json`; `dev` y `preview` la sirven en http://127.0.0.1:8000 como sexto proceso.
+- [x] Servir en local una página principal con enlaces a las cinco demos, lanzada junto con ellas por `npm run dev`. `setup` genera `dist/shared/home` desde `home/` con el paquete y la versión de cada `demos/<demo>/package.json`; `dev` la sirve en http://127.0.0.1:8000 como sexto proceso; `preview` sirve la versión con subrutas de `dist/site`.
 - [x] Añadir `npm run use-scrollframe <versión>` para pasar las cinco demos a otra versión publicada de Scrollframe y dejarlas listas para probar. Acepta una versión exacta o `latest`, comprueba en npm todos los paquetes antes de escribir, fija versión y lockfile de cada demo y rehace `dist/shared` si existe la secuencia; la CLI se actualiza aparte.
 
 - [ ] Mostrar únicamente los cinco iconos oficiales centrados sobre fondo blanco, sin cabecera, pie ni desplazamiento. Adaptar la distribución a pantallas estrechas.
@@ -261,8 +261,8 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 ### 5. Validar las subrutas en un único build
 
-- [ ] Configurar las rutas base de Vite, Angular y Next.js. Reunir los builds en `dist/`, con `index.html` en la raíz y `sequence/` compartido.
-- [ ] Servir el resultado localmente y comprobar cada enlace, acceso directo y recarga. Verificar que scripts, estilos, manifiesto y frames responden sin errores ni cruces entre aplicaciones.
+- [x] Configurar las rutas base de Vite, Angular y Next.js. Reunir los builds en `dist/`, con `index.html` en la raíz y `sequence/` compartido. `npm run build` compila con `--base`, `--base-href` y `basePath` (exportación estática de Next.js) y reúne `dist/site`, que `npm run preview` sirve en http://127.0.0.1:8000.
+- [x] Servir el resultado localmente y comprobar cada enlace, acceso directo y recarga. Verificar que scripts, estilos, manifiesto y frames responden sin errores ni cruces entre aplicaciones. Comprobado con `npm run preview` en el navegador: las cinco rutas abren directamente, se recargan y vuelven a la portada; cargan póster, canvas y los 235 frames desde `/sequence/`, sin peticiones a otras apps ni errores HTTP.
 - [ ] Comprobar las mismas rutas en una preview de Vercel. Si alguna integración requiere servidor, evaluar un despliegue separado con rewrite antes de recurrir a subdominios visibles.
 
 ### 6. Comprobar que cada demo funciona

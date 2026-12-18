@@ -64,17 +64,41 @@ Con `npm run dev` en marcha, la portada y cada demo quedan en su puerto:
 Pulsá Ctrl+C una vez para cerrar los seis servidores; si alguno no responde, una segunda vez los
 fuerza. Si uno falla al arrancar, se cierran todos.
 
-> El enlace «Back to all integrations» de cada demo apunta a `/`, que en local recarga la propia
-> demo; volvé a la portada con <http://127.0.0.1:8000>. Se arreglará con el build único en
-> subrutas (sección 5 del [`ROADMAP.md`](ROADMAP.md)).
+## Probar el sitio completo
+
+```sh
+npm run build                    # compila las demos en sus subrutas y reúne el sitio en dist/site
+npm run preview                  # sirve dist/site en un solo puerto
+```
+
+Con `npm run preview`, el sitio queda en <http://127.0.0.1:8000> con la misma estructura que en
+Vercel: la portada en `/` y cada demo en su subruta, compartiendo una sola secuencia en
+`/sequence/`.
+
+| Página | URL |
+| --- | --- |
+| Portada | <http://127.0.0.1:8000/> |
+| HTML | <http://127.0.0.1:8000/html/> |
+| React | <http://127.0.0.1:8000/react/> |
+| Next.js | <http://127.0.0.1:8000/next/> |
+| Angular | <http://127.0.0.1:8000/angular/> |
+| Vue | <http://127.0.0.1:8000/vue/> |
+
+`npm run build` compila React y Vue con `--base`, Angular con `--base-href` y Next.js como
+exportación estática con `basePath`, sin cambiar las páginas. `npm run dev` no usa esas rutas:
+cada demo sigue en la raíz de su puerto.
+
+> El enlace «Back to all integrations» de cada demo apunta a `/`: con `npm run preview` vuelve a la
+> portada; con `npm run dev` recarga la propia demo, así que volvé a la portada con
+> <http://127.0.0.1:8000>.
 
 ## Otros comandos
 
 | Comando | Qué hace |
 | --- | --- |
 | `npm run dev:html`, `dev:react`, `dev:next`, `dev:angular`, `dev:vue` | Levanta una sola demo, sin la portada. |
-| `npm run build` | Compila las cuatro aplicaciones preparadas (HTML no necesita compilación). |
-| `npm run preview` | Sirve la portada y las compilaciones de producción en los mismos puertos. Requiere `npm run build`. |
+| `npm run build` | Compila las cuatro aplicaciones preparadas en sus subrutas (HTML no necesita compilación) y regenera `dist/site` con la portada, las cinco demos y una sola secuencia. |
+| `npm run preview` | Sirve `dist/site` en <http://127.0.0.1:8000> con un solo servidor. Requiere `npm run build`. |
 | `npm test` | Ejecuta las pruebas del playground. |
 | `npm run clean` | Borra `dist/shared` para volver a ejecutar `setup`. No toca `dist/sequence`. |
 

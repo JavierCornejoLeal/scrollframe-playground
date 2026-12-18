@@ -12,8 +12,9 @@ function scrollframePackage(demo) {
   return `${name} ${dependencies[name]}`;
 }
 
-// Writes home/ to output, filling each card with the package its demo uses.
-export function writeHome(output) {
+// Writes home/ to output, filling each card with the package its demo uses. With site, each
+// card links to its demo's subpath in dist/site instead of its dev port.
+export function writeHome(output, { site = false } = {}) {
   const labels = Object.fromEntries(demos.map(demo => [demo, scrollframePackage(demo)]));
   const filled = new Set();
   const html = readFileSync('home/index.html', 'utf8').replace(
@@ -23,9 +24,15 @@ export function writeHome(output) {
       filled.add(demo);
       return open + labels[demo] + close;
     });
-  const missing = demos.find(demo => !filled.has(demo));
+  const linked = new Set();
+  const page = !site ? html : html.replace(/(<a class="card" href=")[^"]*(">[^]*?data-demo="(\w+)")/g,
+    (match, open, rest, demo) => {
+      linked.add(demo);
+      return open + '/' + demo + '/' + rest;
+    });
+  const missing = demos.find(demo => !filled.has(demo) || (site && !linked.has(demo)));
   if (missing) throw new Error(`Falta la tarjeta de ${missing} en home/index.html.`);
   mkdirSync(output);
   cpSync('home/icons', output + '/icons', { recursive: true });
-  writeFileSync(output + '/index.html', html, { flag: 'wx' });
+  writeFileSync(output + '/index.html', page, { flag: 'wx' });
 }

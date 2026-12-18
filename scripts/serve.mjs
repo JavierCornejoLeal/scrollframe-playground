@@ -6,6 +6,7 @@ process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const host = '127.0.0.1';
 const ports = { html: '8080', react: '5173', next: '3000', angular: '4200', vue: '5174' };
 const home = 'dist/shared/home';
+const site = 'dist/site';
 const [mode, selected] = process.argv.slice(2);
 const preview = mode === 'preview';
 
@@ -28,13 +29,11 @@ for (const marker of ['.playground', '.ready']) {
 function command(demo) {
   const root = 'dist/shared/' + demo;
   const port = ports[demo];
-  if (demo === 'html' || (preview && demo !== 'next')) {
-    const dir = { html: root, angular: root + '/dist/angular/browser' }[demo] ?? root + '/dist';
-    if (!existsSync(dir + '/index.html')) fail('Falta ' + dir + '/index.html. Revisá setup y build.');
-    return ['python3', '-m', 'http.server', port, '--bind', host, '--directory', dir];
+  if (demo === 'html') {
+    if (!existsSync(root + '/index.html')) fail('Falta ' + root + '/index.html. Revisá setup y build.');
+    return ['python3', '-m', 'http.server', port, '--bind', host, '--directory', root];
   }
-  if (preview && !existsSync(root + '/.next/BUILD_ID')) fail('Ejecutá npm run build antes de preview.');
-  const script = preview || demo === 'angular' ? 'start' : 'dev';
+  const script = demo === 'angular' ? 'start' : 'dev';
   const args = ['npm', 'run', script, '--prefix', root, '--', demo === 'next' ? '--hostname' : '--host', host, '--port', port];
   if (demo === 'react' || demo === 'vue') args.push('--strictPort');
   return args;
@@ -46,8 +45,15 @@ function homeCommand() {
   return ['python3', '-m', 'http.server', '8000', '--bind', host, '--directory', home];
 }
 
-// Check static entry points and the Next.js preview build before starting servers.
-const commands = selected ? [command(selected)] : [homeCommand(), ...Object.keys(ports).map(command)];
+// npm run build assembles the whole site with each demo under its subpath, like the deployment.
+function siteCommand() {
+  if (!existsSync(site + '/index.html')) fail('Falta ' + site + '/index.html. Ejecutá npm run build antes de preview.');
+  return ['python3', '-m', 'http.server', '8000', '--bind', host, '--directory', site];
+}
+
+// Check static entry points before starting servers.
+const commands = preview ? [siteCommand()]
+  : selected ? [command(selected)] : [homeCommand(), ...Object.keys(ports).map(command)];
 // A detached npm wrapper can exit before the server in its process group.
 const groups = new Set();
 let stopping = false;

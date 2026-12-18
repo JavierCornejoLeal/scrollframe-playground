@@ -10,9 +10,9 @@ function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'serve-lifecycle-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   cpSync(new URL('./serve.mjs', import.meta.url), join(cwd, 'scripts/serve.mjs'));
-  for (const file of ['.playground', '.ready', 'home/index.html', 'html/index.html', 'react/dist/index.html',
-    'vue/dist/index.html', 'angular/dist/angular/browser/index.html', 'next/.next/BUILD_ID']) {
-    const path = join(cwd, 'dist/shared', file);
+  for (const file of ['shared/.playground', 'shared/.ready', 'shared/home/index.html', 'shared/html/index.html',
+    'site/index.html']) {
+    const path = join(cwd, 'dist', file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, '');
   }
@@ -29,9 +29,16 @@ if (process.platform === 'win32') {
   });
 }
 
-const scenarios = [['dev', 'fallo'], ['preview', 'Ctrl+C'], ['dev', 'bloqueo'], ['preview', 'segundo Ctrl+C']];
+// dev starts the home page and five demos; preview serves the whole site from one server.
+const servers = {
+  dev: [6, '-m http.server 8000 --bind 127.0.0.1 --directory dist/shared/home'],
+  preview: [1, '-m http.server 8000 --bind 127.0.0.1 --directory dist/site'],
+};
+const scenarios = [['dev', 'fallo'], ['preview', 'Ctrl+C'], ['dev', 'bloqueo'], ['preview', 'segundo Ctrl+C'],
+  ['preview', 'fallo'], ['dev', 'Ctrl+C'], ['preview', 'bloqueo'], ['dev', 'segundo Ctrl+C']];
 for (const [mode, scenario] of process.platform === 'win32' ? [] : scenarios) {
-  test(`${mode}: ${scenario} cierra los seis procesos, portada incluida`, async t => {
+  const [count, server] = servers[mode];
+  test(`${mode}: ${scenario} cierra ${count === 1 ? 'el servidor del sitio' : 'los seis procesos, portada incluida'}`, async t => {
     const { cwd, env } = fixture(t);
     for (const bin of ['npm', 'python3']) writeFileSync(join(cwd, 'bin', bin), `#!/usr/bin/env node
       require('node:fs').appendFileSync('calls', process.argv.slice(2).join(' ') + '\\n');
@@ -60,7 +67,7 @@ for (const [mode, scenario] of process.platform === 'win32' ? [] : scenarios) {
         }
         return;
       }
-      if (output.split('\n').length !== 7) return;
+      if (output.split('\n').length !== count + 1) return;
       pids = output.trim().split('\n').map(Number);
       if (scenario === 'fallo') process.kill(pids[0], 'SIGUSR2');
       else child.kill('SIGINT');
@@ -69,9 +76,8 @@ for (const [mode, scenario] of process.platform === 'win32' ? [] : scenarios) {
     const exit = await once(child, 'close');
     assert.deepEqual(exit, [scenario === 'fallo' ? 7 : 0, null]);
     assert.equal(errors, scenario === 'fallo' ? 'Un servidor se detuvo. Cerrando los demás.\n' : '');
-    assert.equal(new Set(pids).size, 6);
-    assert.ok(readFileSync(join(cwd, 'calls'), 'utf8').split('\n')
-      .includes('-m http.server 8000 --bind 127.0.0.1 --directory dist/shared/home'));
+    assert.equal(new Set(pids).size, count);
+    assert.ok(readFileSync(join(cwd, 'calls'), 'utf8').split('\n').includes(server));
     for (const pid of pids) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
     assert.ok(Date.now() - start < 5000, 'Los servidores no cerraron a tiempo');
     if (interrupt) assert.ok(Date.now() - interruptedAt < 1500);

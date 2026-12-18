@@ -20,7 +20,7 @@ function fixture(t) {
     mkdirSync(join(path, '..'), { recursive: true });
     writeFileSync(path, content, { mode: 0o755 });
   };
-  for (const file of ['package.json', 'scripts/local.mjs', 'scripts/home.mjs', 'home']) {
+  for (const file of ['package.json', 'scripts/local.mjs', 'scripts/home.mjs', 'scripts/site.mjs', 'home']) {
     cpSync(new URL('../' + file, import.meta.url), join(cwd, file), { recursive: true });
   }
   for (const [demo, pkg, version] of versions) {
@@ -31,12 +31,13 @@ function fixture(t) {
     appendFileSync('calls', 'prepare ' + process.argv.slice(2).join(' ') + '\\n');
     if (process.argv[2] !== 'all') process.exit(2);
     mkdirSync('dist/shared', { recursive: true });`);
-  write('bin/npm', '#!/bin/sh\necho "$@" >> calls\n');
+  write('bin/npm', '#!/bin/sh\necho "${PLAYGROUND_BASE_PATH:+PLAYGROUND_BASE_PATH=$PLAYGROUND_BASE_PATH }$@" >> calls\n');
   const run = (action, env = { SEQUENCE: 'custom frames' }) => {
     const args = JSON.parse(readFileSync(join(cwd, 'package.json'))).scripts[action].split(' ');
     assert.equal(args.shift(), 'node');
     const base = { ...process.env, PATH: `${cwd}/bin:${process.env.PATH}` };
     delete base.SEQUENCE;
+    delete base.PLAYGROUND_BASE_PATH;
     const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env: { ...base, ...env } });
     return { status, stdout, stderr };
   };
@@ -100,12 +101,101 @@ test('setup sin secuencia indica npm run frames y no instala nada', t => {
   assert.equal(existsSync(join(cwd, 'dist/shared')), false);
 });
 
-test('build compila las cuatro aplicaciones preparadas; HTML ya es estático', t => {
-  const { run, calls, write } = fixture(t);
+// Each framework is built for its subpath in dist/site; the commands receive the base path.
+const builds = 'run build --prefix dist/shared/react -- --base /react/\n'
+  + 'run build --prefix dist/shared/vue -- --base /vue/\n'
+  + 'run build --prefix dist/shared/angular -- --base-href /angular/\n'
+  + 'PLAYGROUND_BASE_PATH=/next run build --prefix dist/shared/next\n';
+const htmlPage = '<link rel="stylesheet" href="/scroll-sequence.css" />\n<script src="/index.global.js" defer></script>\n'
+  + '<scroll-sequence src="/sequence/manifest.json"></scroll-sequence>\n<a href="/">Back to all integrations</a>\n';
+const outputs = { html: 'html', react: 'react/dist', vue: 'vue/dist', angular: 'angular/dist/angular/browser', next: 'next/out' };
+
+// A prepared dist/shared after setup, with the build outputs the fake npm would leave.
+function built(t) {
+  const context = fixture(t);
+  const { write } = context;
   write('dist/shared/.playground');
   write('dist/shared/.ready');
+  write('dist/shared/sequence/manifest.json', '{"baseUrl":"/sequence"}');
+  write('dist/shared/sequence/mobile/0000.webp', 'frame');
+  for (const [demo, dir] of Object.entries(outputs)) {
+    write(`dist/shared/${dir}/sequence/manifest.json`, 'copy');
+    if (demo === 'html') {
+      write('dist/shared/html/index.html', htmlPage);
+      write('dist/shared/html/index.global.js', 'js');
+      write('dist/shared/html/scroll-sequence.css', 'css');
+    } else {
+      write(`dist/shared/${dir}/index.html`, `<script src="/${demo}/assets/app.js"></script>`);
+      write(`dist/shared/${dir}/assets/app.js`, demo);
+    }
+  }
+  return context;
+}
+
+function tree(dir, prefix = '') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
+    ? tree(join(dir, entry.name), prefix + entry.name + '/') : [prefix + entry.name]).sort();
+}
+
+const siteFiles = ['angular/assets/app.js', 'angular/index.html', 'html/index.global.js', 'html/index.html',
+  'html/scroll-sequence.css', 'icons/angular.svg', 'icons/html5.svg', 'icons/nextdotjs.svg', 'icons/react.svg',
+  'icons/vuedotjs.svg', 'index.html', 'next/assets/app.js', 'next/index.html', 'react/assets/app.js', 'react/index.html',
+  'sequence/manifest.json', 'sequence/mobile/0000.webp', 'vue/assets/app.js', 'vue/index.html'];
+
+test('build compila las cuatro aplicaciones con su ruta base y reúne dist/site con una sola secuencia', t => {
+  const { cwd, run, calls, write } = built(t);
+  write('dist/site/stale.html', 'old');
+  write('dist/keep', 'original');
   assert.deepEqual(run('build'), ok);
-  assert.equal(calls(), frameworks.map(d => `run build --prefix dist/shared/${d}\n`).join(''));
+  assert.equal(calls(), builds);
+  assert.deepEqual(tree(join(cwd, 'dist/site')), siteFiles);
+  const site = file => readFileSync(join(cwd, 'dist/site', file), 'utf8');
+  for (const demo of ['react', 'vue', 'angular', 'next']) {
+    assert.equal(site(demo + '/index.html'), `<script src="/${demo}/assets/app.js"></script>`);
+    assert.equal(site(demo + '/assets/app.js'), demo);
+  }
+  // The HTML page loads its script and styles from /html/; the sequence and the back link stay absolute.
+  assert.equal(site('html/index.html'), htmlPage.replace('"/scroll-sequence.css"', '"/html/scroll-sequence.css"')
+    .replace('"/index.global.js"', '"/html/index.global.js"'));
+  assert.equal(site('sequence/manifest.json'), '{"baseUrl":"/sequence"}');
+  assert.equal(site('sequence/mobile/0000.webp'), 'frame');
+  assert.equal(readFileSync(join(cwd, 'dist/keep'), 'utf8'), 'original');
+  assert.equal(readFileSync(join(cwd, 'dist/shared/react/dist/sequence/manifest.json'), 'utf8'), 'copy');
+  // Repeating the build regenerates the same site.
+  assert.deepEqual(run('build'), ok);
+  assert.deepEqual(tree(join(cwd, 'dist/site')), siteFiles);
+});
+
+test('la portada del sitio enlaza las subrutas con las mismas tarjetas y versiones que la de dev', t => {
+  const { cwd, run } = built(t);
+  assert.deepEqual(run('build'), ok);
+  const home = readFileSync(join(cwd, 'dist/site/index.html'), 'utf8');
+  const source = readFileSync(join(cwd, 'home/index.html'), 'utf8');
+  const links = [...home.matchAll(/<a class="card" href="([^"]+)">[^]*?data-demo="(\w+)">/g)].map(([, href, demo]) => [demo, href]);
+  assert.deepEqual(links, versions.map(([demo]) => [demo, `/${demo}/`]));
+  assert.deepEqual(packageTexts(home), versions.map(([demo, pkg, version]) => [demo, `${pkg} ${version}`]));
+  const withoutLinks = html => withoutPackages(html).replace(/(<a class="card" href=")[^"]*/g, '$1');
+  assert.equal(withoutLinks(home), withoutLinks(source));
+  assert.doesNotMatch(home, /127\.0\.0\.1/);
+});
+
+test('build fallido no deja un sitio anterior que preview pueda servir', t => {
+  const { cwd, run, calls, write } = built(t);
+  write('dist/site/index.html', 'old');
+  write('bin/npm', '#!/bin/sh\necho "$@" >> calls\nif [ "$4" = dist/shared/vue ]; then exit 8; fi\n');
+  assert.deepEqual(run('build'), { status: 8, stdout: '', stderr: '' });
+  assert.equal(calls(), 'run build --prefix dist/shared/react -- --base /react/\n'
+    + 'run build --prefix dist/shared/vue -- --base /vue/\n');
+  assert.equal(existsSync(join(cwd, 'dist/site')), false);
+});
+
+test('build sin la salida de una aplicación no reúne el sitio', t => {
+  const { cwd, run, calls } = built(t);
+  rmSync(join(cwd, 'dist/shared/next/out/index.html'));
+  assert.deepEqual(run('build'), { status: 1, stdout: '',
+    stderr: 'Falta dist/shared/next/out/index.html. Revisá setup y build.\n' });
+  assert.equal(calls(), builds);
+  assert.equal(existsSync(join(cwd, 'dist/site')), false);
 });
 
 test('clean solo elimina la salida de setup y admite repetir', t => {
