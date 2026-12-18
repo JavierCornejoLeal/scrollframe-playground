@@ -1,13 +1,10 @@
-import { HeroSequence } from "./hero-sequence/hero-sequence";
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component } from '@angular/core';
+import { HeroSequence } from './hero-sequence/hero-sequence';
 
 @Component({
-  imports: [HeroSequence, RouterOutlet],
+  imports: [HeroSequence],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App {
-  protected readonly title = signal('angular');
-}
+export class App {}

@@ -250,8 +250,8 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 ### 3. Preparar demos comparables
 
 - [ ] Generar las integraciones con la CLI publicada y comprobar que las plantillas resultantes funcionan en cada aplicación.
-- [ ] Igualar el contenido, la posición de la secuencia, la longitud de scroll y la configuración de calidad. Mantener el renderizado propio de cada framework.
-- [ ] Sustituir los textos de ejemplo por una descripción real de la escena. Dar a cada página un título y una descripción que identifiquen la integración.
+- [x] Igualar el contenido, la posición de la secuencia, la longitud de scroll y la configuración de calidad. Mantener el renderizado propio de cada framework. Las cinco páginas muestran el hero primero y, debajo, el mismo texto en inglés con un enlace al selector; comparten el mismo reset y toman la longitud de scroll del `manifest.json`. HTML, Angular y Vue incluyen el póster en su marcado inicial. `scripts/comparable-demos.test.mjs` lo comprueba.
+- [x] Sustituir los textos de ejemplo por una descripción real de la escena. Dar a cada página un título y una descripción que identifiquen la integración.
 
 ### 4. Crear el selector
 

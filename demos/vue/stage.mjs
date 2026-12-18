@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Stage the Vue demo into dist/vue: the tracked sources plus an explicit list of
 // local inputs from the ignored vue/ checkout (package.json, installed
-// node_modules, sequence, favicon, icons and template assets).
+// node_modules, sequence and favicon).
 // Copies only; never deletes or builds.
 // Then build the copy with: npm run build --prefix dist/vue
 //
@@ -16,7 +16,6 @@ const demo = join(root, 'demos/vue');
 const TRACKED = [
   'index.html',
   'src/App.vue',
-  'src/components/HelloWorld.vue',
   'src/components/HeroSequence.vue',
   'src/main.ts',
   'src/style.css',
@@ -30,10 +29,6 @@ const LOCAL = [
   'node_modules',
   'public/sequence',
   'public/favicon.svg',
-  'public/icons.svg',
-  'src/assets/hero.png',
-  'src/assets/vite.svg',
-  'src/assets/vue.svg',
 ];
 
 const { values } = parseArgs({

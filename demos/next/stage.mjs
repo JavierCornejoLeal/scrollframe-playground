@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Stage the Next.js demo into dist/next: the tracked sources plus an explicit
 // list of local inputs from the ignored next/ checkout (package.json, installed
-// node_modules, sequence, the two icons the page renders and the favicon).
+// node_modules, sequence and the favicon).
 // Copies only; never deletes, builds or copies .next/.
 // Then build the copy with: npm run build --prefix dist/next
 //
@@ -16,13 +16,12 @@ const demo = join(root, 'demos/next');
 const TRACKED = [
   'app/globals.css',
   'app/layout.tsx',
-  'app/page.module.css',
   'app/page.tsx',
   'components/HeroSequence.tsx',
   'next.config.ts',
   'tsconfig.json',
 ];
-const LOCAL = ['package.json', 'node_modules', 'public/sequence', 'public/next.svg', 'public/vercel.svg', 'app/favicon.ico'];
+const LOCAL = ['package.json', 'node_modules', 'public/sequence', 'app/favicon.ico'];
 
 const { values } = parseArgs({
   options: {
