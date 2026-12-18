@@ -1,0 +1,10 @@
+{
+  "name": "scrollframe-playground",
+  "private": true,
+  "scripts": {
+    "setup": "node scripts/local.mjs setup",
+    "build": "node scripts/local.mjs build",
+    "clean": "node scripts/local.mjs clean",
+    "test": "node --test scripts/*.test.mjs demos/*/stage.test.mjs"
+  }
+}
