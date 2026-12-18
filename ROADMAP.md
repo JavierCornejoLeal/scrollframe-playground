@@ -1,6 +1,8 @@
 # Scrollframe Playground — Plan de implementación
 
-**Objetivo:** comparar cinco integraciones reales de Scrollframe con el mismo vídeo para detectar regresiones de SEO, calidad visual y rendimiento en móvil y escritorio.
+**Objetivo:** banco de pruebas para probar cada release de Scrollframe en cinco frameworks, usando la herramienta como lo haría un desarrollador, y llevar el feedback directamente al repositorio de Scrollframe. Debe ser lo más sencillo posible de levantar en local y, más adelante, estar desplegado en Vercel.
+
+**Fuera de alcance:** optimizar Scrollframe o medir su SEO, rendimiento o calidad de frames. Eso pertenece al repositorio de Scrollframe; aquí solo se comprueba que funciona en cada integración y se anota lo que falla en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md).
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
@@ -240,7 +242,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 ### 2. Generar una sola secuencia de prueba
 
-- [ ] Confirmar que `hero.mp4` (unos 82 MB) es el vídeo de referencia y definir dónde conservarlo, fuera de Git, para que CI pueda recuperarlo y verificar su integridad.
+- [ ] Versionar un vídeo corto de ejemplo, recortado y comprimido a partir de `hero.mp4` (unos 82 MB, fuera de Git), para que un clon limpio genere la secuencia sin pasos extra.
 - [x] Compartir una única copia local de la secuencia al preparar las cinco demos con `prepare-demo.mjs all`.
 - [x] Generar localmente la secuencia desde `hero.mp4` con `npm run frames` (CLI 0.5.1 fijada y FFmpeg) y usarla con `SEQUENCE=dist/sequence npm run setup`.
 - [ ] Trasladar a Scrollframe las observaciones de la CLI recogidas en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md): `sharp` con avisos de seguridad, `--yes` sin modo de solo frames y salida de configuración sin terminal.
@@ -255,6 +257,9 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 ### 4. Crear el selector
 
+- [ ] Servir en local una página principal con enlaces a las cinco demos, lanzada junto con ellas por `npm run dev`.
+- [ ] Añadir `npm run use-scrollframe <versión>` para pasar las cinco demos y la CLI a otra versión publicada de Scrollframe y dejarlas listas para probar.
+
 - [ ] Mostrar únicamente los cinco iconos oficiales centrados sobre fondo blanco, sin cabecera, pie ni desplazamiento. Adaptar la distribución a pantallas estrechas.
 - [ ] Usar enlaces con nombre accesible, foco visible y respuesta sutil al pasar el cursor. Verificar navegación con teclado y pantalla táctil.
 - [ ] Comprobar que la portada no descarga frames ni código de las aplicaciones.
@@ -265,30 +270,20 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [ ] Servir el resultado localmente y comprobar cada enlace, acceso directo y recarga. Verificar que scripts, estilos, manifiesto y frames responden sin errores ni cruces entre aplicaciones.
 - [ ] Comprobar las mismas rutas en una preview de Vercel. Si alguna integración requiere servidor, evaluar un despliegue separado con rewrite antes de recurrir a subdominios visibles.
 
-### 6. Automatizar las pruebas visuales y funcionales
+### 6. Comprobar que cada demo funciona
 
-- [ ] Crear en este repositorio pruebas Playwright sobre las cinco rutas en Chromium, Firefox y WebKit, tomando como referencia las E2E de Scrollframe sin depender de su código.
-- [ ] Cubrir móvil (375×667, 390×844, 412×915), tablet (768×1024) y escritorio (1366×768, 1920×1080). Complementar la emulación con dispositivos físicos.
-- [ ] Comparar capturas al inicio, mitad y final del scroll. Revisar nitidez, encuadre, proporciones, fijación de la secuencia y ausencia de frames en blanco.
-- [ ] Verificar la selección de imágenes según pantalla y densidad, la carga diferida y el comportamiento con movimiento reducido y ahorro de datos.
+- [ ] Añadir una comprobación de humo que abra las cinco demos en un navegador y verifique que cargan sin errores, muestran el póster y la secuencia avanza al hacer scroll. Ejecutarla al probar una release nueva.
 
-### 7. Medir SEO y rendimiento por ruta
+Las métricas de SEO, rendimiento y calidad visual (Lighthouse, Core Web Vitals, capturas comparadas) se retiraron de este plan: corresponden al repositorio de Scrollframe.
 
-- [ ] Inspeccionar la respuesta HTML inicial, la página sin JavaScript y el DOM final por separado. Registrar cuándo aparecen el póster, su texto alternativo, sus dimensiones, la prioridad de carga y el contenido semántico.
-- [ ] Ejecutar Lighthouse CI en móvil y escritorio con caché limpia por demo. Conservar resultados por ruta, commit del playground y versión o commit de Scrollframe; comparar varias ejecuciones bajo las mismas condiciones.
-- [ ] Medir fluidez durante el scroll, memoria, solicitudes y bytes descargados. Revisar las URLs públicas con PageSpeed Insights.
-- [ ] Fijar una línea base y acordar qué regresiones bloquean la integración en este repositorio. No actualizar automáticamente las referencias para aceptar un fallo.
-
-Objetivos iniciales, no resultados medidos: LCP ≤ 2,5 s, CLS ≤ 0,1 e INP ≤ 200 ms. Evaluar INP con datos reales de interacción cuando estén disponibles. En Lighthouse, apuntar a rendimiento ≥ 90, SEO 100 y accesibilidad 100. Las puntuaciones no sustituyen la revisión visual ni garantizan indexación.
-
-### 8. Automatizar previews y producción
+### 7. Automatizar previews y producción
 
 - [ ] Configurar GitHub Actions en este repositorio para instalar, construir y probar las demos en cada PR, con las versiones estables de npm.
 - [ ] Detectar periódicamente desde el playground nuevos commits en `main` de Scrollframe. Para cada nueva revisión detectada, resolver el SHA completo y probar sus paquetes en una preview identificada con ese SHA. Permitir repetirla manualmente sin bloquear Scrollframe.
-- [ ] Configurar el proyecto de Vercel, confirmar el dominio y generar una preview por pull request con enlaces a las cinco rutas y sus informes.
-- [ ] Publicar producción desde `main`, solo con versiones estables de npm y tras superar los controles acordados. Verificar que un fallo conserva la última versión válida.
+- [ ] Configurar el proyecto de Vercel, confirmar el dominio y generar una preview por pull request con enlaces a las cinco rutas.
+- [ ] Publicar producción desde `main`, solo con versiones estables de npm y tras superar la comprobación de humo. Verificar que un fallo conserva la última versión válida.
 - [ ] Mostrar en cada despliegue la versión o el commit de Scrollframe probado y el commit del playground.
 
 ## Criterio de cierre
 
-Desde una única URL pública se puede abrir y recargar cada implementación, comparar la misma secuencia en móvil y escritorio y consultar los resultados del commit desplegado. Al completar cada fase, adjuntar la evidencia correspondiente junto a sus tareas: comando, informe, captura o URL de preview.
+En local, un clon limpio levanta las cinco demos y su página principal con los comandos del README, y un solo comando las pasa a otra versión de Scrollframe. Desde una única URL pública se puede abrir y recargar cada implementación con la versión de Scrollframe desplegada. Al completar cada fase, adjuntar la evidencia correspondiente junto a sus tareas: comando, informe, captura o URL de preview.

@@ -1,0 +1,25 @@
+# Testbench focus: ROADMAP, sample video, home page, release command
+Branch: feat/playground-comparable-demos (continues after 9e4b8a7 and README 1f1ab3c).
+
+## Specs
+S1. User intent (verbatim): "La idea es un banco de pruebas donde sea lo mas sencillo posible para la persona poder proba r la herramienta, es decir que simplemente haga como lo que haria una persona para desarrollar con dicha herramienta" / "Y coja se desplieguen en todos los frameworks y tenerlos tanto localmente como en un futuro en paginas desplegadas en vercel por asi decirlo" / "aqui no buscamos optimizar lo que vendria siendo el scrollframe o meterle mas o menos SEo, buscamos un banco de pruebas, la optimizacion SEO y demas de los frames van ligados exclusivamente con scrollframe en ese repositorio" / "Este es el banco para comprobar las ultimas actaulizaciones releases de scrollframe para poder darle feedback directo a el repositorio de scrollframe y poder trabajar comodamente"
+S2. README: "necesitariamos crear ya un README sencillito para explicar como levantar directamente todos los servicios de una para hacer la comprobacion y que enlaces te generarian, aparte del enlace padre que hace de conexion entre todos los frameworks por asi decirlo" — "COn datos y demas".
+S3. ROADMAP: "Sí, reorientarlo (recomendado)" — "Cambiar el objetivo a «probar cada release en los cinco frameworks y dar feedback», y quitar las secciones de SEO, Lighthouse y métricas de rendimiento."
+S4. Video: "Vídeo corto de ejemplo en Git (recomendado)" — "Recortar y comprimir hero.mp4 a unos pocos MB y versionarlo, para que clonar y ejecutar funcione sin pasos extra."
+S5. Order: "Ambos, en ese orden (recomendado)" — "Primero la portada y después el comando de release; con eso el banco de pruebas queda completo en local."
+  - Home: "El «enlace padre»: una portada con las cinco demos, que funcione en local con un solo comando."
+  - Release: "Por ejemplo npm run use-scrollframe 0.6.0: actualiza las cinco demos a esa versión y deja listas las pruebas."
+
+## Tasks
+T0 [done] S2 | README with real commands, URLs and requirements | parent | 1f1ab3c
+T1 [done] S1, S3 | Realign ROADMAP objective and sections | parent | this commit
+T2 [in_progress] S4 | Versioned sample video; frames and setup work from a fresh clone | parent | pending
+T3 [pending] S5 | Local home page linking the five demos, started with npm run dev | pending | pending
+T4 [pending] S5 | npm run use-scrollframe <version> for the five demos | pending | pending
+
+## Log
+L1. No se muy bien que estamos haciendo en este repositorio … (full message quoted in S1 and S2)
+L2. Assessment given: on track = npm-published packages, root commands, frames with the CLI, comparable demos, feedback doc. Drift = ROADMAP objective "detectar regresiones de SEO, calidad visual y rendimiento" and sections 6–7; hand-added poster markup in Angular/Vue. Gaps = video not in Git, no home page, no release command.
+L3. Answers: Sí, reorientarlo (recomendado); Vídeo corto de ejemplo en Git (recomendado); Ambos, en ese orden (recomendado).
+L4. README fix before commit: npm ci --ignore-scripts does not download ffmpeg-static, so FFmpeg on PATH or FFMPEG_PATH is a stated requirement.
+L5. T1: objective and out-of-scope rewritten; sections 6 (visual tests) and 7 (SEO/performance) replaced by one smoke check; home page and use-scrollframe tasks added to section 4; hero.mp4 item now the versioned sample video; closing criterion is local-first.
