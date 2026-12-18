@@ -46,7 +46,7 @@ Usar Node 24 y npm 12 desde la raíz, con FFmpeg instalado. Un clon limpio funci
 npm ci --ignore-scripts  # instala @scrollframe/cli 0.5.1, fijada en package-lock.json
 npm run frames   # genera la secuencia en dist/sequence (ignorada por Git)
 npm run setup    # prepara las cinco demos con dist/sequence
-npm run dev      # Ctrl+C para detener las cinco demos
+npm run dev      # cinco demos y la portada en :8000; Ctrl+C para detener todo
 npm run build    # HTML ya está preparado; compila React, Vue, Angular y Next.js
 npm run preview  # Sirve los builds en los mismos puertos; detener con Ctrl+C
 npm test         # Pruebas del playground; no requiere setup
@@ -56,6 +56,7 @@ Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las U
 
 | Demo | Desarrollo individual | URL local |
 | --- | --- | --- |
+| Portada | — (solo con `npm run dev` o `npm run preview`) | http://127.0.0.1:8000 |
 | HTML | `npm run dev:html` | http://127.0.0.1:8080 |
 | React | `npm run dev:react` | http://127.0.0.1:5173 |
 | Next.js | `npm run dev:next` | http://127.0.0.1:3000 |
@@ -251,7 +252,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 ### 4. Crear el selector
 
-- [ ] Servir en local una página principal con enlaces a las cinco demos, lanzada junto con ellas por `npm run dev`.
+- [x] Servir en local una página principal con enlaces a las cinco demos, lanzada junto con ellas por `npm run dev`. `setup` genera `dist/shared/home` desde `home/` con el paquete y la versión de cada `demos/<demo>/package.json`; `dev` y `preview` la sirven en http://127.0.0.1:8000 como sexto proceso.
 - [ ] Añadir `npm run use-scrollframe <versión>` para pasar las cinco demos y la CLI a otra versión publicada de Scrollframe y dejarlas listas para probar.
 
 - [ ] Mostrar únicamente los cinco iconos oficiales centrados sobre fondo blanco, sin cabecera, pie ni desplazamiento. Adaptar la distribución a pantallas estrechas.
