@@ -38,42 +38,63 @@ en su lugar.
 ```sh
 npm ci --ignore-scripts          # instala la CLI de Scrollframe fijada en package-lock.json
 npm run frames                   # genera la secuencia en dist/sequence
-npm run setup                    # prepara las cinco demos con esa secuencia
-npm run dev                      # levanta los cinco servidores a la vez
+npm run setup                    # prepara las cinco demos y la portada con esa secuencia
+npm run dev                      # levanta la portada y los cinco servidores a la vez
 ```
 
+Abrí la portada en <http://127.0.0.1:8000>: enlaza las cinco demos y muestra el paquete y la
+versión de Scrollframe que usa cada una.
+
 `npm run frames` tarda alrededor de un minuto y genera 235 frames por variante (mobile, tablet,
-desktop y large). `npm run setup` copia la secuencia una sola vez en `dist/shared` e instala cada
-demo.
+desktop y large). `npm run setup` copia la secuencia una sola vez en `dist/shared`, instala cada
+demo y genera la portada en `dist/shared/home` a partir de `home/`, con las versiones de
+`demos/<demo>/package.json`.
 
-Con `npm run dev` en marcha, cada demo queda en su puerto:
+Con `npm run dev` en marcha, la portada y cada demo quedan en su puerto:
 
-| Demo | URL |
+| Página | URL |
 | --- | --- |
+| Portada | <http://127.0.0.1:8000> |
 | HTML | <http://127.0.0.1:8080> |
 | React | <http://127.0.0.1:5173> |
 | Next.js | <http://127.0.0.1:3000> |
 | Angular | <http://127.0.0.1:4200> |
 | Vue | <http://127.0.0.1:5174> |
 
-Pulsá Ctrl+C una vez para cerrar los cinco servidores; si alguno no responde, una segunda vez los
+Pulsá Ctrl+C una vez para cerrar los seis servidores; si alguno no responde, una segunda vez los
 fuerza. Si uno falla al arrancar, se cierran todos.
 
-> Todavía no existe una página principal que enlace las cinco demos. El enlace
-> «Back to all integrations» apunta a `/`, que en local recarga la propia demo.
+> El enlace «Back to all integrations» de cada demo apunta a `/`, que en local recarga la propia
+> demo; volvé a la portada con <http://127.0.0.1:8000>. Se arreglará con el build único en
+> subrutas (sección 5 del [`ROADMAP.md`](ROADMAP.md)).
 
 ## Otros comandos
 
 | Comando | Qué hace |
 | --- | --- |
-| `npm run dev:html`, `dev:react`, `dev:next`, `dev:angular`, `dev:vue` | Levanta una sola demo. |
+| `npm run dev:html`, `dev:react`, `dev:next`, `dev:angular`, `dev:vue` | Levanta una sola demo, sin la portada. |
 | `npm run build` | Compila las cuatro aplicaciones preparadas (HTML no necesita compilación). |
-| `npm run preview` | Sirve las compilaciones de producción en los mismos puertos. Requiere `npm run build`. |
+| `npm run preview` | Sirve la portada y las compilaciones de producción en los mismos puertos. Requiere `npm run build`. |
 | `npm test` | Ejecuta las pruebas del playground. |
 | `npm run clean` | Borra `dist/shared` para volver a ejecutar `setup`. No toca `dist/sequence`. |
 
 Para regenerar la secuencia, borrá `dist/sequence` y volvé a ejecutar `npm run frames`:
 el comando nunca sobrescribe una secuencia existente.
+
+## Probar otra versión de Scrollframe
+
+```sh
+npm run use-scrollframe 0.6.0    # o una prerelease como 0.6.0-rc.1, o latest
+npm run dev
+```
+
+El comando consulta en npm la versión pedida de `@scrollframe/core` y del paquete de cada demo
+(`@scrollframe/react` o `@scrollframe/element`); con `latest` toma la última de cada paquete. Si
+alguna no existe, lo indica y no cambia nada. Después fija la versión exacta en cada
+`demos/<demo>/package.json`, actualiza su `package-lock.json` sin tocar el resto de dependencias
+y muestra el cambio de cada demo. Si existe `dist/sequence`, vuelve a preparar `dist/shared`
+(`clean` y `setup`) para que la portada muestre la nueva versión; si no, indica que antes hay que
+ejecutar `npm run frames` y `npm run setup`. No cambia `@scrollframe/cli`.
 
 ## Feedback para Scrollframe
 
@@ -84,5 +105,4 @@ trasladarlos al repositorio de Scrollframe.
 ## Estado
 
 - Funciona en local con las versiones publicadas indicadas arriba.
-- Pendiente: la página principal con enlaces a las cinco demos, un comando para probar otra
-  versión de Scrollframe y el despliegue en Vercel. El detalle está en [`ROADMAP.md`](ROADMAP.md).
+- Pendiente: el despliegue en Vercel. El detalle está en [`ROADMAP.md`](ROADMAP.md).

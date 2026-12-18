@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -10,7 +10,7 @@ function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'serve-lifecycle-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   cpSync(new URL('./serve.mjs', import.meta.url), join(cwd, 'scripts/serve.mjs'));
-  for (const file of ['.playground', '.ready', 'html/index.html', 'react/dist/index.html',
+  for (const file of ['.playground', '.ready', 'home/index.html', 'html/index.html', 'react/dist/index.html',
     'vue/dist/index.html', 'angular/dist/angular/browser/index.html', 'next/.next/BUILD_ID']) {
     const path = join(cwd, 'dist/shared', file);
     mkdirSync(dirname(path), { recursive: true });
@@ -31,9 +31,10 @@ if (process.platform === 'win32') {
 
 const scenarios = [['dev', 'fallo'], ['preview', 'Ctrl+C'], ['dev', 'bloqueo'], ['preview', 'segundo Ctrl+C']];
 for (const [mode, scenario] of process.platform === 'win32' ? [] : scenarios) {
-  test(`${mode}: ${scenario} cierra los cinco procesos`, async t => {
+  test(`${mode}: ${scenario} cierra los seis procesos, portada incluida`, async t => {
     const { cwd, env } = fixture(t);
     for (const bin of ['npm', 'python3']) writeFileSync(join(cwd, 'bin', bin), `#!/usr/bin/env node
+      require('node:fs').appendFileSync('calls', process.argv.slice(2).join(' ') + '\\n');
       process.on('SIGUSR2', () => process.exit(7));
       process.on('SIGTERM', () => {
         if (process.env.STUCK !== 'yes') process.exit(0);
@@ -59,7 +60,7 @@ for (const [mode, scenario] of process.platform === 'win32' ? [] : scenarios) {
         }
         return;
       }
-      if (output.split('\n').length !== 6) return;
+      if (output.split('\n').length !== 7) return;
       pids = output.trim().split('\n').map(Number);
       if (scenario === 'fallo') process.kill(pids[0], 'SIGUSR2');
       else child.kill('SIGINT');
@@ -68,7 +69,9 @@ for (const [mode, scenario] of process.platform === 'win32' ? [] : scenarios) {
     const exit = await once(child, 'close');
     assert.deepEqual(exit, [scenario === 'fallo' ? 7 : 0, null]);
     assert.equal(errors, scenario === 'fallo' ? 'Un servidor se detuvo. Cerrando los demás.\n' : '');
-    assert.equal(new Set(pids).size, 5);
+    assert.equal(new Set(pids).size, 6);
+    assert.ok(readFileSync(join(cwd, 'calls'), 'utf8').split('\n')
+      .includes('-m http.server 8000 --bind 127.0.0.1 --directory dist/shared/home'));
     for (const pid of pids) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
     assert.ok(Date.now() - start < 5000, 'Los servidores no cerraron a tiempo');
     if (interrupt) assert.ok(Date.now() - interruptedAt < 1500);

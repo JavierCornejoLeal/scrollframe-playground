@@ -13,6 +13,7 @@
     "preview": "node scripts/serve.mjs preview",
     "build": "node scripts/local.mjs build",
     "clean": "node scripts/local.mjs clean",
+    "use-scrollframe": "node scripts/use-scrollframe.mjs",
     "test": "node --test scripts/*.test.mjs demos/*/stage.test.mjs"
   },
   "devDependencies": {

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { lstatSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { writeHome } from './home.mjs';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const output = 'dist/shared';
@@ -39,6 +40,11 @@ switch (process.argv[2]) {
     run(process.execPath, 'scripts/prepare-demo.mjs', 'all', sequence);
     writeFileSync(marker, '', { flag: 'wx' });
     for (const demo of frameworks) run('npm', 'ci', '--prefix', output + '/' + demo, '--ignore-scripts');
+    try {
+      writeHome(output + '/home');
+    } catch (error) {
+      fail(error.message);
+    }
     writeFileSync(ready, '', { flag: 'wx' });
     break;
   }
