@@ -76,6 +76,49 @@ for (const name of Object.keys(FIXTURES)) {
   });
 }
 
+test('all comparte una sola secuencia entre las cinco demos sin enlazar el original', (t) => {
+  const repo = setup(t, 'html');
+  for (const [demo, paths] of Object.entries(FIXTURES)) {
+    for (const path of paths) write(join(repo, 'demos', demo, path));
+  }
+  write(join(repo, 'seq/hero.mp4'));
+  write(join(repo, 'seq/desktop/poster.webp'));
+  const shared = join(repo, 'dist/shared');
+  const result = run(repo, 'all', 'seq');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  assert.equal(result.stdout, 'Cinco demos preparadas en dist/shared con una sola secuencia.\n');
+  const media = ['desktop/0001.webp', 'desktop/poster.webp', 'manifest.json'];
+  assert.deepEqual(files(join(shared, 'sequence')), media);
+  for (const path of media) {
+    const source = join(repo, 'seq', path);
+    const canonical = join(shared, 'sequence', path);
+    const { dev, ino, nlink } = lstatSync(canonical);
+    assert.equal(nlink, 6);
+    assert.notEqual(ino, lstatSync(source).ino);
+    assert.deepEqual(readFileSync(canonical), readFileSync(source));
+    for (const demo of Object.keys(FIXTURES)) {
+      const folder = join(shared, demo, demo === 'html' ? 'sequence' : 'public/sequence');
+      assert.deepEqual(files(folder), media);
+      const entry = lstatSync(join(folder, path));
+      assert.ok(entry.isFile());
+      assert.deepEqual([entry.dev, entry.ino], [dev, ino]);
+    }
+  }
+});
+
+test('all no mezcla secuencias con una salida anterior', (t) => {
+  const repo = setup(t);
+  const marker = join(repo, 'dist/shared/keep.txt');
+  write(marker, 'original');
+  const result = run(repo, 'all', 'seq');
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.equal(result.stderr, 'Ya existe dist/shared. Usa una salida limpia para preparar las cinco demos.\n');
+  assert.deepEqual(files(join(repo, 'dist')), ['shared/keep.txt']);
+  assert.equal(readFileSync(marker, 'utf8'), 'original');
+});
+
 test('la demo html copia JS y CSS desde @scrollframe/element instalado', (t) => {
   const repo = setup(t, 'html');
   assert.equal(run(repo, 'html', 'seq').status, 0);
@@ -93,13 +136,13 @@ test('repetir conserva archivos existentes en la salida', (t) => {
 test('rechaza nombres de demo no válidos sin escribir', (t) => {
   const repo = setup(t);
   for (const name of ['php', '../react', 'React']) {
-    assertRejected(repo, run(repo, name, 'seq'), `Demo no válida: ${name}. Usa html, react, next, angular o vue.`);
+    assertRejected(repo, run(repo, name, 'seq'), `Demo no válida: ${name}. Usa html, react, next, angular, vue o all.`);
   }
 });
 
 test('rechaza argumentos incompletos sin escribir', (t) => {
   const repo = setup(t);
-  const usage = 'Uso: node scripts/prepare-demo.mjs <html|react|next|angular|vue> <ruta-a-secuencia>';
+  const usage = 'Uso: node scripts/prepare-demo.mjs <html|react|next|angular|vue|all> <ruta-a-secuencia>';
   assertRejected(repo, run(repo), usage);
   assertRejected(repo, run(repo, 'react'), usage);
   assertRejected(repo, run(repo, 'react', 'seq', 'extra'), usage);

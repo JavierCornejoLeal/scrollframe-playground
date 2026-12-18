@@ -41,21 +41,24 @@ PHP queda fuera de esta primera versión: `php/index.php` es un marcador de posi
 Usar Node 24 y npm 12 desde la raíz. La única entrada externa de datos es una carpeta local con `manifest.json`, pósteres y frames. No subirla ni subir el MP4. Conservarla fuera del árbol de salida. Si ya existe la demo HTML original, se puede usar `SEQUENCE="$PWD/html/sequence"`.
 
 ```sh
-# Ajustar la ruta a la secuencia local
+# Preparar las cinco demos con una sola secuencia local
 SEQUENCE=/ruta/absoluta/sequence
 npm ci --prefix demos/html --ignore-scripts
-node scripts/prepare-demo.mjs html "$SEQUENCE"
+node scripts/prepare-demo.mjs all "$SEQUENCE"
 
 for demo in react vue angular next; do
-  node scripts/prepare-demo.mjs "$demo" "$SEQUENCE" &&
-    npm ci --prefix "dist/npm/$demo" --ignore-scripts &&
-    npm run build --prefix "dist/npm/$demo" || break
+  npm ci --prefix "dist/shared/$demo" --ignore-scripts &&
+    npm run build --prefix "dist/shared/$demo" || break
 done
 ```
 
-El comando `node scripts/prepare-demo.mjs <demo> <secuencia>` prepara cada copia en `dist/npm/<demo>`. HTML obtiene el JS y CSS del paquete instalado. Next.js necesita red para Geist. No se usa `.cli/` ni se copian las instalaciones originales. Las copias de la secuencia en cada salida son temporales; el despliegue compartido sigue pendiente.
+`all` requiere que `dist/shared/` no exista y que el sistema de archivos admita enlaces físicos. Copia una vez el manifiesto y los WebP en `dist/shared/sequence/`. Las cinco demos acceden a los mismos archivos mediante enlaces físicos en `sequence/` (HTML) o `public/sequence/` (las demás). React y Next.js pueden importar el manifiesto durante el build. No se enlaza la carpeta original ni se copia el MP4.
 
-Servir cada demo en la raíz de su propio servidor. Para las estáticas usar `python3 -m http.server 8080 --bind 127.0.0.1 --directory <directorio>` con uno de estos directorios: `dist/npm/html`, `dist/npm/react/dist`, `dist/npm/vue/dist` o `dist/npm/angular/dist/angular/browser`. Para Next.js usar `npm start --prefix dist/npm/next -- --hostname 127.0.0.1 --port 3000`. No servir el árbol de dependencias.
+Tratar la secuencia generada como de solo lectura: editar un archivo en el mismo lugar afecta a las cinco demos. Para repetir, apartar primero `dist/shared/`, incluso si falló la preparación. Los builds de Vite y Angular generan copias adicionales en sus salidas; la deduplicación del despliegue sigue pendiente.
+
+Para preparar una sola demo se mantiene `node scripts/prepare-demo.mjs <demo> <secuencia>` con una copia independiente en `dist/npm/<demo>`. HTML obtiene el JS y CSS del paquete instalado. Next.js necesita red para Geist. No se usa `.cli/` ni se copian las instalaciones originales.
+
+Servir cada demo en la raíz de su propio servidor. Para las estáticas usar `python3 -m http.server 8080 --bind 127.0.0.1 --directory <directorio>` con uno de estos directorios: `dist/shared/html`, `dist/shared/react/dist`, `dist/shared/vue/dist` o `dist/shared/angular/dist/angular/browser`. Para Next.js usar `npm start --prefix dist/shared/next -- --hostname 127.0.0.1 --port 3000`. No servir el árbol de dependencias.
 
 Pruebas: `node --test scripts/*.test.mjs demos/*/stage.test.mjs`. Las pruebas sintéticas no sustituyen el build ni la comprobación del scroll con la secuencia real.
 
@@ -184,6 +187,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 ### 2. Generar una sola secuencia de prueba
 
 - [ ] Confirmar que `hero.mp4` (unos 82 MB) es el vídeo de referencia y definir dónde conservarlo, fuera de Git, para que CI pueda recuperarlo y verificar su integridad.
+- [x] Compartir una única copia local de la secuencia al preparar las cinco demos con `prepare-demo.mjs all`.
 - [ ] Ejecutar la CLI de Scrollframe con FFmpeg una vez por conjunto de entradas. Compartir `/sequence/manifest.json`, póster y frames entre las cinco rutas.
 - [ ] Invalidar la caché cuando cambien el vídeo, la configuración o la versión de la CLI. Comprobar que el despliegue no incluye cinco copias ni el MP4 original.
 
