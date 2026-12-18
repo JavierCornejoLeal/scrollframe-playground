@@ -31,7 +31,7 @@ for (const [action, expected] of [['dev', dev], ['preview', preview], ...demos.m
     const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).scripts;
     assert.ok(scripts[action]);
     cpSync(new URL('./serve.mjs', import.meta.url), join(cwd, 'scripts/serve.mjs'));
-    for (const file of ['.playground', 'html/index.html', 'react/dist/index.html', 'vue/dist/index.html',
+    for (const file of ['.playground', '.ready', 'html/index.html', 'react/dist/index.html', 'vue/dist/index.html',
       'angular/dist/angular/browser/index.html', 'next/.next/BUILD_ID']) write('dist/shared/' + file);
     for (const bin of ['npm', 'python3']) write('bin/' + bin, `#!/bin/sh
       echo "${bin} $@" >> calls
@@ -59,6 +59,7 @@ test('dev cierra el servidor aunque npm termine antes que su descendiente', t =>
   mkdirSync(join(cwd, 'dist/shared'), { recursive: true });
   writeFileSync(join(cwd, 'dist/shared/.playground'), '');
   cpSync(new URL('./serve.mjs', import.meta.url), join(cwd, 'scripts/serve.mjs'));
+  writeFileSync(join(cwd, 'dist/shared/.ready'), '');
   writeFileSync(join(cwd, 'npm'), `#!/usr/bin/env node
     const child = require('node:child_process').spawn(process.execPath, ['-e', \`
       process.once('SIGTERM', () => {
@@ -75,4 +76,18 @@ test('dev cierra el servidor aunque npm termine antes que su descendiente', t =>
   assert.equal(result.status, 7);
   assert.equal(result.stderr, 'Un servidor se detuvo. Cerrando los demás.\n');
   assert.equal(result.stdout, 'stopped');
+});
+
+test('dev y preview rechazan una instalación incompleta antes de lanzar procesos', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'partial-setup-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'dist/shared'), { recursive: true });
+  writeFileSync(join(cwd, 'dist/shared/.playground'), '');
+  cpSync(new URL('./serve.mjs', import.meta.url), join(cwd, 'scripts/serve.mjs'));
+  for (const mode of ['dev', 'preview']) {
+    const result = spawnSync(process.execPath, ['scripts/serve.mjs', mode], { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, 'Ejecutá npm run setup antes de arrancar.\n');
+  }
 });

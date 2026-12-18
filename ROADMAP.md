@@ -66,6 +66,12 @@ Para volver a preparar, detené los servidores y ejecutá `npm run clean` y desp
 
 `setup`, `build` y `clean` rechazan argumentos adicionales. `npm run clean -- --dry-run` falla sin borrar archivos; no hay modo de simulación.
 
+**Recuperar una instalación interrumpida** (macOS, Linux o WSL; no se admite Windows nativo):
+
+- `.playground` identifica la salida generada. `.ready` aparece solo después de instalar todas las dependencias. Sin ambas marcas, `build`, `dev` y `preview` no arrancan.
+- Si falló una instalación o venís de una versión sin `.ready`, conservá tus cambios fuera de la salida y ejecutá `npm run clean` seguido de `npm run setup`.
+- Si se cortó la preparación antes de crear `.playground`, `clean` se niega a borrar la carpeta. Movela a un destino libre, por ejemplo `mv dist/shared "dist/interrumpida-$(date +%s)"`, y repetí `setup`.
+
 ### Comandos manuales equivalentes
 
 ```sh
@@ -218,6 +224,9 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [x] Compilar con `npm run build`, ejecutar `npm test` y limpiar lo generado con `npm run clean`.
 - [x] Levantar todas con `npm run dev` o una con `npm run dev:html`, `npm run dev:react`, `npm run dev:next`, `npm run dev:angular` o `npm run dev:vue`.
 - [x] Servir los builds con `npm run preview`.
+
+- [x] Distinguir las instalaciones incompletas y documentar cómo recuperarlas sin borrar carpetas ajenas.
+- [ ] Comprobar el cierre coordinado con procesos bloqueados e interrupciones.
 
 ### 2. Generar una sola secuencia de prueba
 

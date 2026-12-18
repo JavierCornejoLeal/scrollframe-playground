@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
@@ -18,7 +18,11 @@ if ((!preview && mode !== 'dev') || process.argv.length > 4 ||
     (selected !== undefined && (preview || !Object.hasOwn(ports, selected)))) {
   fail('Uso: node scripts/serve.mjs dev [html|react|next|angular|vue] o preview');
 }
-if (!existsSync('dist/shared/.playground')) fail('Ejecutá npm run setup antes de arrancar.');
+for (const marker of ['.playground', '.ready']) {
+  if (!lstatSync('dist/shared/' + marker, { throwIfNoEntry: false })?.isFile()) {
+    fail('Ejecutá npm run setup antes de arrancar.');
+  }
+}
 
 function command(demo) {
   const root = 'dist/shared/' + demo;
