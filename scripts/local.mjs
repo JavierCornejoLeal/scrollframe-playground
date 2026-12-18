@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { lstatSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { writeHome } from './home.mjs';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const output = 'dist/shared';
@@ -29,12 +30,21 @@ if (process.argv.length > 3) fail('No se admiten argumentos adicionales.');
 switch (process.argv[2]) {
   case 'setup': {
     if (stat(output)) fail('Ya existe dist/shared. Ejecutá npm run clean o apartá la carpeta.');
-    const sequence = process.env.SEQUENCE || 'html/sequence';
-    if (!stat(sequence + '/manifest.json')) fail('Falta manifest.json. Indicá la carpeta con SEQUENCE.');
+    // By default use the output of npm run frames; SEQUENCE points to any other folder.
+    const sequence = process.env.SEQUENCE || 'dist/sequence';
+    if (!stat(sequence + '/manifest.json')) {
+      fail(process.env.SEQUENCE ? 'Falta manifest.json. Indicá la carpeta con SEQUENCE.'
+        : 'Falta dist/sequence/manifest.json. Ejecutá npm run frames o indicá otra carpeta con SEQUENCE.');
+    }
     run('npm', 'ci', '--prefix', 'demos/html', '--ignore-scripts');
     run(process.execPath, 'scripts/prepare-demo.mjs', 'all', sequence);
     writeFileSync(marker, '', { flag: 'wx' });
     for (const demo of frameworks) run('npm', 'ci', '--prefix', output + '/' + demo, '--ignore-scripts');
+    try {
+      writeHome(output + '/home');
+    } catch (error) {
+      fail(error.message);
+    }
     writeFileSync(ready, '', { flag: 'wx' });
     break;
   }

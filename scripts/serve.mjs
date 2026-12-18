@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const host = '127.0.0.1';
 const ports = { html: '8080', react: '5173', next: '3000', angular: '4200', vue: '5174' };
+const home = 'dist/shared/home';
 const [mode, selected] = process.argv.slice(2);
 const preview = mode === 'preview';
 
@@ -39,8 +40,14 @@ function command(demo) {
   return args;
 }
 
+// The home page links the five demos, so it only starts with all of them.
+function homeCommand() {
+  if (!existsSync(home + '/index.html')) fail('Falta ' + home + '/index.html. Revisá setup y build.');
+  return ['python3', '-m', 'http.server', '8000', '--bind', host, '--directory', home];
+}
+
 // Check static entry points and the Next.js preview build before starting servers.
-const commands = (selected ? [selected] : Object.keys(ports)).map(command);
+const commands = selected ? [command(selected)] : [homeCommand(), ...Object.keys(ports).map(command)];
 // A detached npm wrapper can exit before the server in its process group.
 const groups = new Set();
 let stopping = false;
