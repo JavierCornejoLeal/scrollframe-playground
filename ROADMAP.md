@@ -243,6 +243,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [ ] Confirmar que `hero.mp4` (unos 82 MB) es el vídeo de referencia y definir dónde conservarlo, fuera de Git, para que CI pueda recuperarlo y verificar su integridad.
 - [x] Compartir una única copia local de la secuencia al preparar las cinco demos con `prepare-demo.mjs all`.
 - [x] Generar localmente la secuencia desde `hero.mp4` con `npm run frames` (CLI 0.5.1 fijada y FFmpeg) y usarla con `SEQUENCE=dist/sequence npm run setup`.
+- [ ] Trasladar a Scrollframe las observaciones de la CLI recogidas en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md): `sharp` con avisos de seguridad, `--yes` sin modo de solo frames y salida de configuración sin terminal.
 - [ ] Ejecutar la CLI de Scrollframe con FFmpeg una vez por conjunto de entradas en CI. Compartir `/sequence/manifest.json`, póster y frames entre las cinco rutas.
 - [ ] Invalidar la caché cuando cambien el vídeo, la configuración o la versión de la CLI. Comprobar que el despliegue no incluye cinco copias ni el MP4 original.
 

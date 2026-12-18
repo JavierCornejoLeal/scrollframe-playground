@@ -25,7 +25,8 @@ mkdir -p "$out/mobile"
 case "$FAKE_MODE" in
   fail) echo "partial" > "$out/mobile/0000.webp"; echo "ffmpeg not found" >&2; exit 3 ;;
   nomanifest) echo "frame" > "$out/mobile/0000.webp"; exit 0 ;;
-  hang) echo "frame" > "$out/mobile/0000.webp"; echo "started" >> calls; exec sleep 5 ;;
+  slow) echo "frame" > "$out/mobile/0000.webp"; echo "started" >> calls
+    exec "$NODE_BIN" -e "setTimeout(() => require('fs').writeFileSync(process.argv[1] + '/manifest.json', '{}'), 2000)" "$out" ;;
 esac
 echo '{"frameCount":1}' > "$out/manifest.json"
 echo "frame" > "$out/mobile/0000.webp"
@@ -105,18 +106,28 @@ test('si la CLI no deja manifest.json no se publica la carpeta', t => {
   assert.deepEqual(dist(), []);
 });
 
-test('si se interrumpe la generación no queda salida parcial', async t => {
-  const { cwd, calls, dist } = fixture(t);
-  const child = spawn(process.execPath, ['scripts/frames.mjs'], { cwd, env: { ...process.env, FAKE_MODE: 'hang' } });
-  let stderr = '';
-  child.stderr.on('data', chunk => stderr += chunk);
-  while (!calls().includes('started')) await new Promise(resolve => setTimeout(resolve, 20));
-  child.kill('SIGTERM');
-  const status = await new Promise(resolve => child.on('close', resolve));
-  assert.equal(status, 1);
-  assert.equal(stderr, 'No se generó dist/sequence.\n');
-  assert.deepEqual(dist(), []);
-});
+// The signal reaches only the frames process, as with kill or a supervisor. Left alone,
+// the fake CLI would finish with a manifest, so an ignored signal would publish output.
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  test(`si ${signal} interrumpe la generación no queda salida parcial`, { timeout: 10000 }, async t => {
+    const { cwd, calls, dist } = fixture(t);
+    const child = spawn(process.execPath, ['scripts/frames.mjs'], {
+      cwd, env: { ...process.env, FAKE_MODE: 'slow', NODE_BIN: process.execPath } });
+    t.after(() => child.kill('SIGKILL'));
+    let stderr = '';
+    child.stderr.on('data', chunk => stderr += chunk);
+    const closed = new Promise(resolve => child.on('close', resolve));
+    const deadline = Date.now() + 3000;
+    while (!calls().includes('started')) {
+      assert.ok(Date.now() < deadline, 'La CLI falsa no arrancó');
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    child.kill(signal);
+    assert.equal(await closed, 1);
+    assert.equal(stderr, 'No se generó dist/sequence.\n');
+    assert.deepEqual(dist(), []);
+  });
+}
 
 test('frames rechaza argumentos adicionales sin ejecutar la CLI', t => {
   const { run, calls, dist } = fixture(t);

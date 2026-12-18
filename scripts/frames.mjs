@@ -30,11 +30,10 @@ const discard = () => rmSync(scratch, { recursive: true, force: true });
 // Without a terminal on stdin the CLI only extracts frames: it never asks, installs or scaffolds.
 const child = spawn(cli, ['hero.mp4', '--out', out, '--base-url', '/sequence'],
   { stdio: ['ignore', 'inherit', 'inherit'] });
-// Ctrl+C reaches the CLI through the process group; wait for it and discard the scratch folder.
-const forward = signal => child.kill(signal);
-process.on('SIGINT', () => {});
-process.on('SIGTERM', forward);
-process.on('SIGHUP', forward);
+// Forward every stop signal: kill or a supervisor may signal only this process. A terminal
+// Ctrl+C also reaches the CLI through the process group; a repeated SIGINT is harmless.
+// Then wait for the CLI and discard the scratch folder.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal));
 
 const code = await new Promise(resolve => {
   child.on('error', error => { console.error(error.message); resolve(1); });
