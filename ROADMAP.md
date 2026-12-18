@@ -184,6 +184,13 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [ ] Permitir construir una preview con los paquetes de un commit explícito de Scrollframe sin editar las demos ni cambiar los lockfiles de producción.
 - [ ] Verificar desde un clon limpio que se pueden instalar y ejecutar las cinco demos. Registrar el comando reproducible.
 
+### 1.1. Comandos locales desde la raíz
+
+- [ ] Preparar e instalar las cinco demos con `npm run setup`.
+- [ ] Compilar con `npm run build`, ejecutar `npm test` y limpiar lo generado con `npm run clean`.
+- [ ] Levantar todas con `npm run dev` o una con `npm run dev:html`, `npm run dev:react`, `npm run dev:next`, `npm run dev:angular` o `npm run dev:vue`.
+- [ ] Servir los builds con `npm run preview`.
+
 ### 2. Generar una sola secuencia de prueba
 
 - [ ] Confirmar que `hero.mp4` (unos 82 MB) es el vídeo de referencia y definir dónde conservarlo, fuera de Git, para que CI pueda recuperarlo y verificar su integridad.
