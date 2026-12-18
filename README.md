@@ -81,6 +81,21 @@ fuerza. Si uno falla al arrancar, se cierran todos.
 Para regenerar la secuencia, borrá `dist/sequence` y volvé a ejecutar `npm run frames`:
 el comando nunca sobrescribe una secuencia existente.
 
+## Probar otra versión de Scrollframe
+
+```sh
+npm run use-scrollframe 0.6.0    # o una prerelease como 0.6.0-rc.1, o latest
+npm run dev
+```
+
+El comando consulta en npm la versión pedida de `@scrollframe/core` y del paquete de cada demo
+(`@scrollframe/react` o `@scrollframe/element`); con `latest` toma la última de cada paquete. Si
+alguna no existe, lo indica y no cambia nada. Después fija la versión exacta en cada
+`demos/<demo>/package.json`, actualiza su `package-lock.json` sin tocar el resto de dependencias
+y muestra el cambio de cada demo. Si existe `dist/sequence`, vuelve a preparar `dist/shared`
+(`clean` y `setup`) para que la portada muestre la nueva versión; si no, indica que antes hay que
+ejecutar `npm run frames` y `npm run setup`. No cambia `@scrollframe/cli`.
+
 ## Feedback para Scrollframe
 
 Los problemas de Scrollframe que aparecen al usarlo desde aquí se anotan en
@@ -90,4 +105,4 @@ trasladarlos al repositorio de Scrollframe.
 ## Estado
 
 - Funciona en local con las versiones publicadas indicadas arriba.
-- Pendiente: un comando para probar otra versión de Scrollframe y el despliegue en Vercel. El detalle está en [`ROADMAP.md`](ROADMAP.md).
+- Pendiente: el despliegue en Vercel. El detalle está en [`ROADMAP.md`](ROADMAP.md).

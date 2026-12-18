@@ -253,7 +253,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 ### 4. Crear el selector
 
 - [x] Servir en local una página principal con enlaces a las cinco demos, lanzada junto con ellas por `npm run dev`. `setup` genera `dist/shared/home` desde `home/` con el paquete y la versión de cada `demos/<demo>/package.json`; `dev` y `preview` la sirven en http://127.0.0.1:8000 como sexto proceso.
-- [ ] Añadir `npm run use-scrollframe <versión>` para pasar las cinco demos y la CLI a otra versión publicada de Scrollframe y dejarlas listas para probar.
+- [x] Añadir `npm run use-scrollframe <versión>` para pasar las cinco demos a otra versión publicada de Scrollframe y dejarlas listas para probar. Acepta una versión exacta o `latest`, comprueba en npm todos los paquetes antes de escribir, fija versión y lockfile de cada demo y rehace `dist/shared` si existe la secuencia; la CLI se actualiza aparte.
 
 - [ ] Mostrar únicamente los cinco iconos oficiales centrados sobre fondo blanco, sin cabecera, pie ni desplazamiento. Adaptar la distribución a pantallas estrechas.
 - [ ] Usar enlaces con nombre accesible, foco visible y respuesta sutil al pasar el cursor. Verificar navegación con teclado y pantalla táctil.
