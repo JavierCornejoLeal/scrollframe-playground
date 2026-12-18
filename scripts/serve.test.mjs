@@ -10,8 +10,8 @@ const test = process.platform === 'win32' ? nodeTest.skip : nodeTest;
 
 const demos = ['html', 'react', 'next', 'angular', 'vue'];
 const home = 'python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/shared/home';
-const files = ['.playground', '.ready', 'home/index.html', 'html/index.html', 'react/dist/index.html', 'vue/dist/index.html',
-  'angular/dist/angular/browser/index.html', 'next/.next/BUILD_ID'];
+const files = ['shared/.playground', 'shared/.ready', 'shared/home/index.html', 'shared/html/index.html', 'site/index.html'];
+const site = 'python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site';
 const dev = [
   'python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/shared/html',
   'npm run dev --prefix dist/shared/react -- --host 127.0.0.1 --port 5173 --strictPort',
@@ -19,14 +19,8 @@ const dev = [
   'npm run start --prefix dist/shared/angular -- --host 127.0.0.1 --port 4200',
   'npm run dev --prefix dist/shared/vue -- --host 127.0.0.1 --port 5174 --strictPort',
 ];
-const preview = [dev[0],
-  'python3 -m http.server 5173 --bind 127.0.0.1 --directory dist/shared/react/dist',
-  'npm run start --prefix dist/shared/next -- --hostname 127.0.0.1 --port 3000',
-  'python3 -m http.server 4200 --bind 127.0.0.1 --directory dist/shared/angular/dist/angular/browser',
-  'python3 -m http.server 5174 --bind 127.0.0.1 --directory dist/shared/vue/dist',
-];
 
-for (const [action, expected] of [['dev', [home, ...dev]], ['preview', [home, ...preview]],
+for (const [action, expected] of [['dev', [home, ...dev]], ['preview', [site]],
   ...demos.map((name, i) => [`dev:${name}`, [dev[i]]])]) {
   test(`${action} lanza los servidores solicitados y propaga el fallo de uno`, t => {
     const cwd = mkdtempSync(join(tmpdir(), 'serve-'));
@@ -38,7 +32,7 @@ for (const [action, expected] of [['dev', [home, ...dev]], ['preview', [home, ..
     const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).scripts;
     assert.ok(scripts[action]);
     cpSync(new URL('./serve.mjs', import.meta.url), join(cwd, 'scripts/serve.mjs'));
-    for (const file of files) write('dist/shared/' + file);
+    for (const file of files) write('dist/' + file);
     for (const bin of ['npm', 'python3']) write('bin/' + bin, `#!/bin/sh
       echo "${bin} $@" >> calls
       i=0
@@ -84,27 +78,42 @@ test('dev cierra el servidor aunque npm termine antes que su descendiente', t =>
   assert.equal(result.stdout, 'stopped');
 });
 
-test('dev y preview exigen la portada; dev:<demo> no la necesita', t => {
+test('dev exige la portada; dev:<demo> no la necesita', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'serve-home-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  for (const file of files.filter(file => file !== 'home/index.html')) {
-    mkdirSync(dirname(join(cwd, 'dist/shared', file)), { recursive: true });
-    writeFileSync(join(cwd, 'dist/shared', file), '');
+  for (const file of files.filter(file => file !== 'shared/home/index.html')) {
+    mkdirSync(dirname(join(cwd, 'dist', file)), { recursive: true });
+    writeFileSync(join(cwd, 'dist', file), '');
   }
-  mkdirSync(join(cwd, 'dist/shared/home'));
   cpSync(new URL('./serve.mjs', import.meta.url), join(cwd, 'scripts/serve.mjs'));
   mkdirSync(join(cwd, 'bin'));
   writeFileSync(join(cwd, 'bin/python3'), '#!/bin/sh\necho "python3 $@" >> calls\nexit 7\n', { mode: 0o755 });
   const env = { ...process.env, PATH: `${cwd}/bin:${process.env.PATH}` };
-  for (const mode of ['dev', 'preview']) {
-    const result = spawnSync(process.execPath, ['scripts/serve.mjs', mode], { cwd, encoding: 'utf8', env });
-    assert.deepEqual([result.status, result.stdout, result.stderr],
-      [1, '', 'Falta dist/shared/home/index.html. Revisá setup y build.\n']);
-    assert.equal(existsSync(join(cwd, 'calls')), false);
-  }
-  const result = spawnSync(process.execPath, ['scripts/serve.mjs', 'dev', 'html'], { cwd, encoding: 'utf8', env, timeout: 5000 });
+  let result = spawnSync(process.execPath, ['scripts/serve.mjs', 'dev'], { cwd, encoding: 'utf8', env });
+  assert.deepEqual([result.status, result.stdout, result.stderr],
+    [1, '', 'Falta dist/shared/home/index.html. Revisá setup y build.\n']);
+  assert.equal(existsSync(join(cwd, 'calls')), false);
+  result = spawnSync(process.execPath, ['scripts/serve.mjs', 'dev', 'html'], { cwd, encoding: 'utf8', env, timeout: 5000 });
   assert.deepEqual([result.status, result.stdout, result.stderr], [7, '', 'Un servidor se detuvo. Cerrando los demás.\n']);
   assert.equal(readFileSync(join(cwd, 'calls'), 'utf8'), dev[0] + '\n');
+});
+
+test('preview exige el sitio de npm run build antes de lanzar el servidor', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'serve-site-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  for (const file of files.filter(file => file !== 'site/index.html')) {
+    mkdirSync(dirname(join(cwd, 'dist', file)), { recursive: true });
+    writeFileSync(join(cwd, 'dist', file), '');
+  }
+  mkdirSync(join(cwd, 'dist/site'));
+  cpSync(new URL('./serve.mjs', import.meta.url), join(cwd, 'scripts/serve.mjs'));
+  mkdirSync(join(cwd, 'bin'));
+  writeFileSync(join(cwd, 'bin/python3'), '#!/bin/sh\necho "python3 $@" >> calls\nexit 7\n', { mode: 0o755 });
+  const result = spawnSync(process.execPath, ['scripts/serve.mjs', 'preview'], { cwd, encoding: 'utf8',
+    env: { ...process.env, PATH: `${cwd}/bin:${process.env.PATH}` } });
+  assert.deepEqual([result.status, result.stdout, result.stderr],
+    [1, '', 'Falta dist/site/index.html. Ejecutá npm run build antes de preview.\n']);
+  assert.equal(existsSync(join(cwd, 'calls')), false);
 });
 
 test('dev y preview rechazan una instalación incompleta antes de lanzar procesos', t => {

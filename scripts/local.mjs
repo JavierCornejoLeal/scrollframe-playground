@@ -8,6 +8,14 @@ const output = 'dist/shared';
 const marker = output + '/.playground';
 const ready = output + '/.ready';
 const frameworks = ['react', 'vue', 'angular', 'next'];
+// npm run build compiles each framework for its subpath in dist/site; dev keeps serving them at /.
+const builds = {
+  react: [['--', '--base', '/react/']],
+  vue: [['--', '--base', '/vue/']],
+  angular: [['--', '--base-href', '/angular/']],
+  // Read by next.config.ts: static export under /next/.
+  next: [[], { PLAYGROUND_BASE_PATH: '/next' }],
+};
 const stat = path => lstatSync(path, { throwIfNoEntry: false });
 
 function fail(message) {
@@ -15,8 +23,8 @@ function fail(message) {
   process.exit(1);
 }
 
-function run(command, ...args) {
-  const result = spawnSync(command, args, { stdio: 'inherit' });
+function run(command, args, env) {
+  const result = spawnSync(command, args, { stdio: 'inherit', env: { ...process.env, ...env } });
   if (result.error) fail(result.error.message);
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
@@ -36,10 +44,10 @@ switch (process.argv[2]) {
       fail(process.env.SEQUENCE ? 'Falta manifest.json. Indicá la carpeta con SEQUENCE.'
         : 'Falta dist/sequence/manifest.json. Ejecutá npm run frames o indicá otra carpeta con SEQUENCE.');
     }
-    run('npm', 'ci', '--prefix', 'demos/html', '--ignore-scripts');
-    run(process.execPath, 'scripts/prepare-demo.mjs', 'all', sequence);
+    run('npm', ['ci', '--prefix', 'demos/html', '--ignore-scripts']);
+    run(process.execPath, ['scripts/prepare-demo.mjs', 'all', sequence]);
     writeFileSync(marker, '', { flag: 'wx' });
-    for (const demo of frameworks) run('npm', 'ci', '--prefix', output + '/' + demo, '--ignore-scripts');
+    for (const demo of frameworks) run('npm', ['ci', '--prefix', output + '/' + demo, '--ignore-scripts']);
     try {
       writeHome(output + '/home');
     } catch (error) {
@@ -48,10 +56,23 @@ switch (process.argv[2]) {
     writeFileSync(ready, '', { flag: 'wx' });
     break;
   }
-  case 'build':
+  case 'build': {
     if (!stat(marker)?.isFile() || !stat(ready)?.isFile()) fail('Ejecutá npm run setup antes de compilar.');
-    for (const demo of frameworks) run('npm', 'run', 'build', '--prefix', output + '/' + demo);
+    // Only build assembles the site, so setup and clean do not load it.
+    const { site, writeSite } = await import('./site.mjs');
+    // Remove the previous site first, so a failed build never leaves one for preview.
+    rmSync(site, { recursive: true, force: true });
+    for (const demo of frameworks) {
+      const [args, env] = builds[demo];
+      run('npm', ['run', 'build', '--prefix', output + '/' + demo, ...args], env);
+    }
+    try {
+      writeSite();
+    } catch (error) {
+      fail(error.message);
+    }
     break;
+  }
   case 'clean':
     if (!stat(output)) break;
     if (!stat(marker)?.isFile()) fail('No se reconoce dist/shared como salida de setup.');
