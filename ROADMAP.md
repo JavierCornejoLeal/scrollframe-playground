@@ -42,9 +42,23 @@ Usar Node 24 y npm 12 desde la raíz. La única entrada externa de datos es una 
 
 ```sh
 npm run setup  # Usa html/sequence por defecto
+npm run dev    # Ctrl+C para detener las cinco demos
 npm run build  # HTML ya está preparado; compila React, Vue, Angular y Next.js
+npm run preview  # Sirve los builds en los mismos puertos; detener con Ctrl+C
 npm test       # Pruebas del playground; no requiere setup
 ```
+
+Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las URLs de la tabla. Para iniciar una sola demo después de `setup` usá el comando correspondiente. Si un servidor se detiene, se cierran los demás. No ejecutes `dev` y `preview` a la vez.
+
+| Demo | Desarrollo individual | URL local |
+| --- | --- | --- |
+| HTML | `npm run dev:html` | http://127.0.0.1:8080 |
+| React | `npm run dev:react` | http://127.0.0.1:5173 |
+| Next.js | `npm run dev:next` | http://127.0.0.1:3000 |
+| Angular | `npm run dev:angular` | http://127.0.0.1:4200 |
+| Vue | `npm run dev:vue` | http://127.0.0.1:5174 |
+
+Los servidores usan **copias** en `dist/shared/`, no las fuentes de `demos/`. Si cambiás las fuentes, detené los servidores, ejecutá `npm run clean` y repetí `setup` antes de arrancar otra vez. Guardá cualquier cambio que quieras conservar fuera de la salida generada.
 
 En un clon limpio usá `SEQUENCE=/ruta/absoluta/sequence npm run setup`. No hace falta instalar paquetes en la raíz. `setup` ejecuta `npm ci` en `demos/html` y en las copias de los cuatro frameworks. Si falta `manifest.json`, indicá la carpeta correcta con `SEQUENCE`. Next.js descarga Geist durante el build.
 
@@ -196,14 +210,14 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [x] Migrar la demo Vue a `demos/vue/` sin mover los originales, con las dependencias, la secuencia, el favicon, los iconos y los recursos de la plantilla locales copiados a `dist/vue/`. Ver [Demo Vue migrada](#demo-vue-migrada).
 - [x] Sustituir los `.tgz` locales y los archivos JS/CSS copiados de la demo HTML por las versiones estables de npm, fijadas en los lockfiles.
 - [ ] Permitir construir una preview con los paquetes de un commit explícito de Scrollframe sin editar las demos ni cambiar los lockfiles de producción.
-- [ ] Verificar desde un clon limpio que se pueden instalar y ejecutar las cinco demos. Registrar el comando reproducible.
+- [x] Verificar desde un clon limpio que se pueden instalar y ejecutar las cinco demos. Registrar el comando reproducible.
 
 ### 1.1. Comandos locales desde la raíz
 
 - [x] Preparar e instalar las cinco demos con `npm run setup`.
 - [x] Compilar con `npm run build`, ejecutar `npm test` y limpiar lo generado con `npm run clean`.
-- [ ] Levantar todas con `npm run dev` o una con `npm run dev:html`, `npm run dev:react`, `npm run dev:next`, `npm run dev:angular` o `npm run dev:vue`.
-- [ ] Servir los builds con `npm run preview`.
+- [x] Levantar todas con `npm run dev` o una con `npm run dev:html`, `npm run dev:react`, `npm run dev:next`, `npm run dev:angular` o `npm run dev:vue`.
+- [x] Servir los builds con `npm run preview`.
 
 ### 2. Generar una sola secuencia de prueba
 

@@ -9,10 +9,11 @@ S3. “npm run dev” — “Levantar los cinco servidores simultáneamente”; 
 
 ## Tasks
 T1 [done] S1 | Record roadmap and shared preparation prerequisite | parent | 920839e + aad22a0
-T2 [in_progress] S2 | Setup, builds, tests and scoped cleanup | parent + verifier | pending
-T3 [pending] S3 | Development and production servers using T2 outputs | parent + verifier | pending
+T2 [done] S2 | Setup, builds, tests and scoped cleanup | parent + verifier | 02543c9
+T3 [in_progress] S3 | Development and production servers using T2 outputs | parent + verifier | pending
 
 ## Log
 L1. Okay, pues vamos a prepararlo entonces.
 
 Anadelo en tareas a realizar dentro del ROADMAP y sigamos realizandolo
+L2. Separate review slices: shared preparation (920839e), root commands (02543c9), then servers. All five outputs verified in isolation. Root commands: 42 local tests; independent offline check before dry-run fix; native validator accepted rejection of extra arguments.
