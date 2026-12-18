@@ -1,9 +1,12 @@
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+// These fixtures use POSIX shell commands. On Windows run the suite in WSL.
+const test = process.platform === 'win32' ? nodeTest.skip : nodeTest;
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'local-demos-'));
@@ -15,7 +18,8 @@ function fixture(t) {
   };
   for (const file of ['package.json', 'scripts/local.mjs']) cpSync(new URL('../' + file, import.meta.url), join(cwd, file));
   write('custom frames/manifest.json', '{}');
-  write('scripts/prepare-demo.mjs', `import { mkdirSync } from 'node:fs';
+  write('scripts/prepare-demo.mjs', `import { appendFileSync, mkdirSync } from 'node:fs';
+    appendFileSync('calls', 'prepare all\\n');
     if (process.argv[2] !== 'all' || process.argv[3] !== 'custom frames') process.exit(2);
     mkdirSync('dist/shared', { recursive: true });`);
   write('bin/npm', '#!/bin/sh\necho "$@" >> calls\n');
@@ -32,15 +36,17 @@ function fixture(t) {
 const frameworks = ['react', 'vue', 'angular', 'next'];
 const ok = { status: 0, stdout: '', stderr: '' };
 test('setup instala HTML, prepara all y luego instala las cuatro aplicaciones', t => {
-  const { run, calls } = fixture(t);
+  const { cwd, run, calls } = fixture(t);
   assert.deepEqual(run('setup'), ok);
-  assert.equal(calls(), ['demos/html', ...frameworks.map(d => `dist/shared/${d}`)]
-    .map(dir => `ci --prefix ${dir} --ignore-scripts\n`).join(''));
+  assert.ok(existsSync(join(cwd, 'dist/shared/.ready')));
+  assert.equal(calls(), 'ci --prefix demos/html --ignore-scripts\nprepare all\n'
+    + frameworks.map(d => `ci --prefix dist/shared/${d} --ignore-scripts\n`).join(''));
 });
 
 test('build compila las cuatro aplicaciones preparadas; HTML ya es estático', t => {
   const { run, calls, write } = fixture(t);
   write('dist/shared/.playground');
+  write('dist/shared/.ready');
   assert.deepEqual(run('build'), ok);
   assert.equal(calls(), frameworks.map(d => `run build --prefix dist/shared/${d}\n`).join(''));
 });
@@ -72,4 +78,18 @@ test('clean rechaza --dry-run sin borrar la salida marcada', t => {
   assert.equal(result.stderr, 'No se admiten argumentos adicionales.\n');
   assert.equal(readFileSync(join(cwd, 'dist/shared/keep'), 'utf8'), 'original');
   assert.ok(existsSync(join(cwd, 'dist/shared/.playground')));
+});
+
+test('una instalación fallida no permite compilar pero sí limpiar', t => {
+  const { cwd, run, calls, write } = fixture(t);
+  write('bin/npm', '#!/bin/sh\necho "$@" >> calls\nif [ "$3" = dist/shared/vue ]; then exit 8; fi\n');
+  assert.deepEqual(run('setup'), { status: 8, stdout: '', stderr: '' });
+  const expected = 'ci --prefix demos/html --ignore-scripts\nprepare all\n'
+    + 'ci --prefix dist/shared/react --ignore-scripts\nci --prefix dist/shared/vue --ignore-scripts\n';
+  assert.equal(calls(), expected);
+  assert.equal(existsSync(join(cwd, 'dist/shared/.ready')), false);
+  assert.deepEqual(run('build'), { status: 1, stdout: '', stderr: 'Ejecutá npm run setup antes de compilar.\n' });
+  assert.equal(calls(), expected);
+  assert.deepEqual(run('clean'), ok);
+  assert.equal(existsSync(join(cwd, 'dist/shared')), false);
 });

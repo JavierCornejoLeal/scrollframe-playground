@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const output = 'dist/shared';
 const marker = output + '/.playground';
+const ready = output + '/.ready';
 const frameworks = ['react', 'vue', 'angular', 'next'];
 const stat = path => lstatSync(path, { throwIfNoEntry: false });
 
@@ -34,10 +35,11 @@ switch (process.argv[2]) {
     run(process.execPath, 'scripts/prepare-demo.mjs', 'all', sequence);
     writeFileSync(marker, '', { flag: 'wx' });
     for (const demo of frameworks) run('npm', 'ci', '--prefix', output + '/' + demo, '--ignore-scripts');
+    writeFileSync(ready, '', { flag: 'wx' });
     break;
   }
   case 'build':
-    if (!stat(marker)?.isFile()) fail('Ejecutá npm run setup antes de compilar.');
+    if (!stat(marker)?.isFile() || !stat(ready)?.isFile()) fail('Ejecutá npm run setup antes de compilar.');
     for (const demo of frameworks) run('npm', 'run', 'build', '--prefix', output + '/' + demo);
     break;
   case 'clean':

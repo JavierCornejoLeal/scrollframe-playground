@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
@@ -18,7 +18,11 @@ if ((!preview && mode !== 'dev') || process.argv.length > 4 ||
     (selected !== undefined && (preview || !Object.hasOwn(ports, selected)))) {
   fail('Uso: node scripts/serve.mjs dev [html|react|next|angular|vue] o preview');
 }
-if (!existsSync('dist/shared/.playground')) fail('Ejecutá npm run setup antes de arrancar.');
+for (const marker of ['.playground', '.ready']) {
+  if (!lstatSync('dist/shared/' + marker, { throwIfNoEntry: false })?.isFile()) {
+    fail('Ejecutá npm run setup antes de arrancar.');
+  }
+}
 
 function command(demo) {
   const root = 'dist/shared/' + demo;
@@ -35,37 +39,59 @@ function command(demo) {
   return args;
 }
 
-// Validate every output before starting the first server.
+// Check static entry points and the Next.js preview build before starting servers.
 const commands = (selected ? [selected] : Object.keys(ports)).map(command);
-const children = new Set();
+// A detached npm wrapper can exit before the server in its process group.
+const groups = new Set();
 let stopping = false;
+let watchdog;
+
+function signalGroups(signal) {
+  for (const pid of groups) {
+    try {
+      process.kill(-pid, signal);
+    } catch (error) {
+      // macOS may report EPERM while the last process is exiting. Keep
+      // tracking that group until it disappears or the deadline expires.
+      if (error.code === 'EPERM' && signal !== 'SIGKILL') continue;
+      if (error.code !== 'ESRCH') {
+        console.error(error.message);
+        process.exitCode ||= 1;
+      }
+      groups.delete(pid);
+    }
+  }
+}
+
+function forceStop() {
+  clearInterval(watchdog);
+  signalGroups('SIGKILL');
+  groups.clear();
+}
+
 function stop(code) {
   if (stopping) return;
   stopping = true;
   process.exitCode = code;
   if (code) console.error('Un servidor se detuvo. Cerrando los demás.');
-  // Each npm process owns a separate POSIX group, including its framework children.
-  for (const child of children) {
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch (error) {
-      // A group may already be exiting when several servers stop together.
-      if (error.code !== 'ESRCH') child.kill('SIGTERM');
-    }
-  }
+  signalGroups('SIGTERM');
+  const deadline = performance.now() + 2000;
+  watchdog = setInterval(() => {
+    signalGroups(0);
+    if (!groups.size) clearInterval(watchdog);
+    else if (performance.now() >= deadline) forceStop();
+  }, 50);
 }
 
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stop(0));
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => stopping ? forceStop() : stop(0));
+}
 for (const [bin, ...args] of commands) {
   const child = spawn(bin, args, { detached: true, stdio: ['ignore', 'inherit', 'inherit'] });
-  if (child.pid) children.add(child);
+  if (child.pid) groups.add(child.pid);
   child.once('error', error => {
     console.error(error.message);
     stop(1);
   });
-  child.once('exit', code => {
-    // The npm wrapper may exit before its server. Signal its group first.
-    stop(code || 1);
-    children.delete(child);
-  });
+  child.once('exit', code => stop(code || 1));
 }

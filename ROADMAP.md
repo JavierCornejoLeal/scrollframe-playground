@@ -48,7 +48,7 @@ npm run preview  # Sirve los builds en los mismos puertos; detener con Ctrl+C
 npm test       # Pruebas del playground; no requiere setup
 ```
 
-Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las URLs de la tabla. Para iniciar una sola demo después de `setup` usá el comando correspondiente. Si un servidor se detiene, se cierran los demás. No ejecutes `dev` y `preview` a la vez.
+Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las URLs de la tabla. Para iniciar una sola demo después de `setup` usá el comando correspondiente. Si un servidor se detiene, se cierran los demás. Al pulsar Ctrl+C, los servidores tienen dos segundos para terminar. Después se fuerza el cierre de los grupos que sigan activos. Un segundo Ctrl+C fuerza el cierre sin esperar. No ejecutes `dev` y `preview` a la vez.
 
 | Demo | Desarrollo individual | URL local |
 | --- | --- | --- |
@@ -65,6 +65,12 @@ En un clon limpio usá `SEQUENCE=/ruta/absoluta/sequence npm run setup`. No hace
 Para volver a preparar, detené los servidores y ejecutá `npm run clean` y después `npm run setup`. **`clean` borra todo `dist/shared/` si tiene la marca `.playground` que crea `setup`**, incluidos cambios manuales ahí. No elimina `dist/npm/`, la secuencia original ni `demos/html/node_modules/`. Si la carpeta no tiene la marca, apartala primero. No uses enlaces simbólicos en `dist` ni `dist/shared`.
 
 `setup`, `build` y `clean` rechazan argumentos adicionales. `npm run clean -- --dry-run` falla sin borrar archivos; no hay modo de simulación.
+
+**Recuperar una instalación interrumpida** (macOS, Linux o WSL; no se admite Windows nativo):
+
+- `.playground` identifica la salida generada. `.ready` aparece solo después de instalar todas las dependencias. Sin ambas marcas, `build`, `dev` y `preview` no arrancan.
+- Si falló una instalación o venís de una versión sin `.ready`, conservá tus cambios fuera de la salida y ejecutá `npm run clean` seguido de `npm run setup`.
+- Si se cortó la preparación antes de crear `.playground`, `clean` se niega a borrar la carpeta. Movela a un destino libre, por ejemplo `mv dist/shared "dist/interrumpida-$(date +%s)"`, y repetí `setup`.
 
 ### Comandos manuales equivalentes
 
@@ -218,6 +224,9 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [x] Compilar con `npm run build`, ejecutar `npm test` y limpiar lo generado con `npm run clean`.
 - [x] Levantar todas con `npm run dev` o una con `npm run dev:html`, `npm run dev:react`, `npm run dev:next`, `npm run dev:angular` o `npm run dev:vue`.
 - [x] Servir los builds con `npm run preview`.
+
+- [x] Distinguir las instalaciones incompletas y documentar cómo recuperarlas sin borrar carpetas ajenas.
+- [x] Comprobar el cierre coordinado con procesos bloqueados e interrupciones.
 
 ### 2. Generar una sola secuencia de prueba
 
