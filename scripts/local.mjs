@@ -1,0 +1,50 @@
+import { spawnSync } from 'node:child_process';
+import { lstatSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+process.chdir(fileURLToPath(new URL('../', import.meta.url)));
+const output = 'dist/shared';
+const marker = output + '/.playground';
+const frameworks = ['react', 'vue', 'angular', 'next'];
+const stat = path => lstatSync(path, { throwIfNoEntry: false });
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+function run(command, ...args) {
+  const result = spawnSync(command, args, { stdio: 'inherit' });
+  if (result.error) fail(result.error.message);
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+if (stat('dist')?.isSymbolicLink() || stat(output)?.isSymbolicLink()) {
+  fail('No se admiten enlaces simbólicos en dist o dist/shared.');
+}
+
+if (process.argv.length > 3) fail('No se admiten argumentos adicionales.');
+
+switch (process.argv[2]) {
+  case 'setup': {
+    if (stat(output)) fail('Ya existe dist/shared. Ejecutá npm run clean o apartá la carpeta.');
+    const sequence = process.env.SEQUENCE || 'html/sequence';
+    if (!stat(sequence + '/manifest.json')) fail('Falta manifest.json. Indicá la carpeta con SEQUENCE.');
+    run('npm', 'ci', '--prefix', 'demos/html', '--ignore-scripts');
+    run(process.execPath, 'scripts/prepare-demo.mjs', 'all', sequence);
+    writeFileSync(marker, '', { flag: 'wx' });
+    for (const demo of frameworks) run('npm', 'ci', '--prefix', output + '/' + demo, '--ignore-scripts');
+    break;
+  }
+  case 'build':
+    if (!stat(marker)?.isFile()) fail('Ejecutá npm run setup antes de compilar.');
+    for (const demo of frameworks) run('npm', 'run', 'build', '--prefix', output + '/' + demo);
+    break;
+  case 'clean':
+    if (!stat(output)) break;
+    if (!stat(marker)?.isFile()) fail('No se reconoce dist/shared como salida de setup.');
+    rmSync(output, { recursive: true });
+    break;
+  default:
+    fail('Uso: node scripts/local.mjs <setup|build|clean>');
+}

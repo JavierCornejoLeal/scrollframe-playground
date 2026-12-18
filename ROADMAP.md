@@ -41,6 +41,20 @@ PHP queda fuera de esta primera versión: `php/index.php` es un marcador de posi
 Usar Node 24 y npm 12 desde la raíz. La única entrada externa de datos es una carpeta local con `manifest.json`, pósteres y frames. No subirla ni subir el MP4. Conservarla fuera del árbol de salida. Si ya existe la demo HTML original, se puede usar `SEQUENCE="$PWD/html/sequence"`.
 
 ```sh
+npm run setup  # Usa html/sequence por defecto
+npm run build  # HTML ya está preparado; compila React, Vue, Angular y Next.js
+npm test       # Pruebas del playground; no requiere setup
+```
+
+En un clon limpio usá `SEQUENCE=/ruta/absoluta/sequence npm run setup`. No hace falta instalar paquetes en la raíz. `setup` ejecuta `npm ci` en `demos/html` y en las copias de los cuatro frameworks. Si falta `manifest.json`, indicá la carpeta correcta con `SEQUENCE`. Next.js descarga Geist durante el build.
+
+Para volver a preparar, detené los servidores y ejecutá `npm run clean` y después `npm run setup`. **`clean` borra todo `dist/shared/` si tiene la marca `.playground` que crea `setup`**, incluidos cambios manuales ahí. No elimina `dist/npm/`, la secuencia original ni `demos/html/node_modules/`. Si la carpeta no tiene la marca, apartala primero. No uses enlaces simbólicos en `dist` ni `dist/shared`.
+
+`setup`, `build` y `clean` rechazan argumentos adicionales. `npm run clean -- --dry-run` falla sin borrar archivos; no hay modo de simulación.
+
+### Comandos manuales equivalentes
+
+```sh
 # Preparar las cinco demos con una sola secuencia local
 SEQUENCE=/ruta/absoluta/sequence
 npm ci --prefix demos/html --ignore-scripts
@@ -186,8 +200,8 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 ### 1.1. Comandos locales desde la raíz
 
-- [ ] Preparar e instalar las cinco demos con `npm run setup`.
-- [ ] Compilar con `npm run build`, ejecutar `npm test` y limpiar lo generado con `npm run clean`.
+- [x] Preparar e instalar las cinco demos con `npm run setup`.
+- [x] Compilar con `npm run build`, ejecutar `npm test` y limpiar lo generado con `npm run clean`.
 - [ ] Levantar todas con `npm run dev` o una con `npm run dev:html`, `npm run dev:react`, `npm run dev:next`, `npm run dev:angular` o `npm run dev:vue`.
 - [ ] Servir los builds con `npm run preview`.
 
