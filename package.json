@@ -2,6 +2,7 @@
   "name": "scrollframe-playground",
   "private": true,
   "scripts": {
+    "frames": "node scripts/frames.mjs",
     "setup": "node scripts/local.mjs setup",
     "dev": "node scripts/serve.mjs dev",
     "dev:html": "node scripts/serve.mjs dev html",
@@ -13,5 +14,8 @@
     "build": "node scripts/local.mjs build",
     "clean": "node scripts/local.mjs clean",
     "test": "node --test scripts/*.test.mjs demos/*/stage.test.mjs"
+  },
+  "devDependencies": {
+    "@scrollframe/cli": "0.5.1"
   }
 }
