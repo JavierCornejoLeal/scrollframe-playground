@@ -2,7 +2,7 @@
 
 **Objetivo:** banco de pruebas para probar cada release de Scrollframe en cinco frameworks, usando la herramienta como lo haría un desarrollador, y llevar el feedback directamente al repositorio de Scrollframe. Debe ser lo más sencillo posible de levantar en local y, más adelante, estar desplegado en Vercel.
 
-**Fuera de alcance:** optimizar Scrollframe o medir su SEO, rendimiento o calidad de frames. Eso pertenece al repositorio de Scrollframe; aquí solo se comprueba que funciona en cada integración y se anota lo que falla en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md).
+**Prioridad:** primero, un banco de pruebas sencillo para probar en vivo cada actualización de Scrollframe, en local y desplegado. Optimizar Scrollframe no es tarea de este repositorio: lo que falla se anota en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md). Las métricas de SEO, rendimiento y calidad visual quedan para una fase posterior (sección 8).
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
@@ -274,7 +274,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 - [ ] Añadir una comprobación de humo que abra las cinco demos en un navegador y verifique que cargan sin errores, muestran el póster y la secuencia avanza al hacer scroll. Ejecutarla al probar una release nueva.
 
-Las métricas de SEO, rendimiento y calidad visual (Lighthouse, Core Web Vitals, capturas comparadas) se retiraron de este plan: corresponden al repositorio de Scrollframe.
+Las métricas de SEO, rendimiento y calidad visual quedan para la sección 8.
 
 ### 7. Automatizar previews y producción
 
@@ -283,6 +283,26 @@ Las métricas de SEO, rendimiento y calidad visual (Lighthouse, Core Web Vitals,
 - [ ] Configurar el proyecto de Vercel, confirmar el dominio y generar una preview por pull request con enlaces a las cinco rutas.
 - [ ] Publicar producción desde `main`, solo con versiones estables de npm y tras superar la comprobación de humo. Verificar que un fallo conserva la última versión válida.
 - [ ] Mostrar en cada despliegue la versión o el commit de Scrollframe probado y el commit del playground.
+
+### 8. Más adelante: métricas y pruebas visuales
+
+Se abordarán cuando el banco de pruebas funcione en local y desplegado. Sirven para medir cada release de Scrollframe; los fallos se reportan a Scrollframe, no se corrigen aquí.
+
+#### Pruebas visuales y funcionales
+
+- [ ] Crear en este repositorio pruebas Playwright sobre las cinco rutas en Chromium, Firefox y WebKit, tomando como referencia las E2E de Scrollframe sin depender de su código.
+- [ ] Cubrir móvil (375×667, 390×844, 412×915), tablet (768×1024) y escritorio (1366×768, 1920×1080). Complementar la emulación con dispositivos físicos.
+- [ ] Comparar capturas al inicio, mitad y final del scroll. Revisar nitidez, encuadre, proporciones, fijación de la secuencia y ausencia de frames en blanco.
+- [ ] Verificar la selección de imágenes según pantalla y densidad, la carga diferida y el comportamiento con movimiento reducido y ahorro de datos.
+
+#### SEO y rendimiento por ruta
+
+- [ ] Inspeccionar la respuesta HTML inicial, la página sin JavaScript y el DOM final por separado. Registrar cuándo aparecen el póster, su texto alternativo, sus dimensiones, la prioridad de carga y el contenido semántico.
+- [ ] Ejecutar Lighthouse CI en móvil y escritorio con caché limpia por demo. Conservar resultados por ruta, commit del playground y versión o commit de Scrollframe; comparar varias ejecuciones bajo las mismas condiciones.
+- [ ] Medir fluidez durante el scroll, memoria, solicitudes y bytes descargados. Revisar las URLs públicas con PageSpeed Insights.
+- [ ] Fijar una línea base y acordar qué regresiones bloquean la integración en este repositorio. No actualizar automáticamente las referencias para aceptar un fallo.
+
+Objetivos iniciales, no resultados medidos: LCP ≤ 2,5 s, CLS ≤ 0,1 e INP ≤ 200 ms. Evaluar INP con datos reales de interacción cuando estén disponibles. En Lighthouse, apuntar a rendimiento ≥ 90, SEO 100 y accesibilidad 100. Las puntuaciones no sustituyen la revisión visual ni garantizan indexación.
 
 ## Criterio de cierre
 
