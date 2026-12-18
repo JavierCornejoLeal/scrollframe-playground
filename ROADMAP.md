@@ -48,7 +48,7 @@ npm run preview  # Sirve los builds en los mismos puertos; detener con Ctrl+C
 npm test       # Pruebas del playground; no requiere setup
 ```
 
-Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las URLs de la tabla. Para iniciar una sola demo después de `setup` usá el comando correspondiente. Si un servidor se detiene, se cierran los demás. No ejecutes `dev` y `preview` a la vez.
+Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las URLs de la tabla. Para iniciar una sola demo después de `setup` usá el comando correspondiente. Si un servidor se detiene, se cierran los demás. Al pulsar Ctrl+C, los servidores tienen dos segundos para terminar. Después se fuerza el cierre de los grupos que sigan activos. Un segundo Ctrl+C fuerza el cierre sin esperar. No ejecutes `dev` y `preview` a la vez.
 
 | Demo | Desarrollo individual | URL local |
 | --- | --- | --- |
@@ -226,7 +226,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [x] Servir los builds con `npm run preview`.
 
 - [x] Distinguir las instalaciones incompletas y documentar cómo recuperarlas sin borrar carpetas ajenas.
-- [ ] Comprobar el cierre coordinado con procesos bloqueados e interrupciones.
+- [x] Comprobar el cierre coordinado con procesos bloqueados e interrupciones.
 
 ### 2. Generar una sola secuencia de prueba
 

@@ -8,8 +8,8 @@ S2. “cerrar primero los avisos de revisión” — preflight, sibling shutdown
 S3. “después abordar la generación automática de frames” — “Generar automáticamente la secuencia desde `hero.mp4` con Scrollframe CLI y FFmpeg.”
 
 ## Tasks
-T1 [in_progress] S1 | Setup readiness and recovery | parent | pending
-T2 [pending] S2 | Server lifecycle and regression checks | parent + verifier | pending
+T1 [done] S1 | Setup readiness and recovery | parent | 75cfa3e; 52 local tests passed
+T2 [in_progress] S2 | Server lifecycle and regression checks | parent + verifier | pending
 T3 [pending] S3 | Local generation using the published CLI | parent + verifier | pending
 
 ## Log

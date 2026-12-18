@@ -1,9 +1,12 @@
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+// These fixtures use POSIX shell commands. On Windows run the suite in WSL.
+const test = process.platform === 'win32' ? nodeTest.skip : nodeTest;
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'local-demos-'));
