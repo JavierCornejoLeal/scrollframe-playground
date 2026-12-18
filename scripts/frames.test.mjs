@@ -56,7 +56,7 @@ function fixture(t) {
   return { cwd, run, write, calls, dist };
 }
 
-const DONE = 'Secuencia generada en dist/sequence. Para usarla: SEQUENCE=dist/sequence npm run setup\n';
+const DONE = 'Secuencia generada en dist/sequence. Siguiente paso: npm run setup\n';
 
 test('package.json fija @scrollframe/cli 0.5.1 y define frames', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
@@ -136,10 +136,20 @@ test('frames rechaza argumentos adicionales sin ejecutar la CLI', t => {
   assert.deepEqual(dist(), []);
 });
 
-test('frames exige hero.mp4 y la CLI instalada', t => {
+test('sin hero.mp4 frames usa el vídeo de ejemplo media/sample.mp4', t => {
+  const { cwd, run, write, calls, dist } = fixture(t);
+  rmSync(join(cwd, 'hero.mp4'));
+  write('media/sample.mp4', 'sample');
+  assert.deepEqual(run(), { status: 0, stdout: 'Usando el vídeo de ejemplo media/sample.mp4.\nDone: 1 frames\n' + DONE, stderr: '' });
+  assert.equal(calls().split('\n')[0], 'media/sample.mp4');
+  assert.deepEqual(dist(), ['sequence']);
+});
+
+test('frames exige un vídeo y la CLI instalada', t => {
   const { cwd, run, calls, dist } = fixture(t);
   rmSync(join(cwd, 'hero.mp4'));
-  assert.deepEqual(run(), { status: 1, stdout: '', stderr: 'Falta hero.mp4 en la raíz del playground.\n' });
+  assert.deepEqual(run(), { status: 1, stdout: '',
+    stderr: 'Falta el vídeo: copiá hero.mp4 a la raíz o restaurá media/sample.mp4.\n' });
   writeFileSync(join(cwd, 'hero.mp4'), 'video');
   rmSync(join(cwd, 'node_modules'), { recursive: true });
   assert.deepEqual(run(), { status: 1, stdout: '',

@@ -1,6 +1,8 @@
 # Scrollframe Playground — Plan de implementación
 
-**Objetivo:** comparar cinco integraciones reales de Scrollframe con el mismo vídeo para detectar regresiones de SEO, calidad visual y rendimiento en móvil y escritorio.
+**Objetivo:** banco de pruebas para probar cada release de Scrollframe en cinco frameworks, usando la herramienta como lo haría un desarrollador, y llevar el feedback directamente al repositorio de Scrollframe. Debe ser lo más sencillo posible de levantar en local y, más adelante, estar desplegado en Vercel.
+
+**Prioridad:** primero, un banco de pruebas sencillo para probar en vivo cada actualización de Scrollframe, en local y desplegado. Optimizar Scrollframe no es tarea de este repositorio: lo que falla se anota en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md). Las métricas de SEO, rendimiento y calidad visual quedan para una fase posterior (sección 8).
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
@@ -38,14 +40,16 @@ PHP queda fuera de esta primera versión: `php/index.php` es un marcador de posi
 
 ## Ejecución local actual
 
-Usar Node 24 y npm 12 desde la raíz. La única entrada externa de datos es una carpeta local con `manifest.json`, pósteres y frames. No subirla ni subir el MP4. Conservarla fuera del árbol de salida. Si ya existe la demo HTML original, se puede usar `SEQUENCE="$PWD/html/sequence"`.
+Usar Node 24 y npm 12 desde la raíz, con FFmpeg instalado. Un clon limpio funciona sin pasos extra: `npm run frames` usa el vídeo corto de ejemplo `media/sample.mp4` (4,3 MB, versionado) y, si existe, el vídeo completo `hero.mp4` de la raíz (unos 82 MB, fuera de Git).
 
 ```sh
-npm run setup  # Usa html/sequence por defecto
-npm run dev    # Ctrl+C para detener las cinco demos
-npm run build  # HTML ya está preparado; compila React, Vue, Angular y Next.js
+npm ci --ignore-scripts  # instala @scrollframe/cli 0.5.1, fijada en package-lock.json
+npm run frames   # genera la secuencia en dist/sequence (ignorada por Git)
+npm run setup    # prepara las cinco demos con dist/sequence
+npm run dev      # Ctrl+C para detener las cinco demos
+npm run build    # HTML ya está preparado; compila React, Vue, Angular y Next.js
 npm run preview  # Sirve los builds en los mismos puertos; detener con Ctrl+C
-npm test       # Pruebas del playground; no requiere setup
+npm test         # Pruebas del playground; no requiere setup
 ```
 
 Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las URLs de la tabla. Para iniciar una sola demo después de `setup` usá el comando correspondiente. Si un servidor se detiene, se cierran los demás. Al pulsar Ctrl+C, los servidores tienen dos segundos para terminar. Después se fuerza el cierre de los grupos que sigan activos. Un segundo Ctrl+C fuerza el cierre sin esperar. No ejecutes `dev` y `preview` a la vez.
@@ -60,17 +64,9 @@ Usá macOS, Linux o WSL con Python 3 para los servidores estáticos. Abrí las U
 
 Los servidores usan **copias** en `dist/shared/`, no las fuentes de `demos/`. Si cambiás las fuentes, detené los servidores, ejecutá `npm run clean` y repetí `setup` antes de arrancar otra vez. Guardá cualquier cambio que quieras conservar fuera de la salida generada.
 
-En un clon limpio usá `SEQUENCE=/ruta/absoluta/sequence npm run setup`. `setup` no necesita paquetes en la raíz; solo `frames` los usa.
+`setup` usa `dist/sequence` por defecto; para otra carpeta, indicala con `SEQUENCE=/ruta/absoluta/sequence npm run setup`. `setup` no necesita paquetes en la raíz; solo `frames` los usa.
 
-**Generar la secuencia desde `hero.mp4`** (opcional, explícito y solo local):
-
-```sh
-npm ci --ignore-scripts   # instala @scrollframe/cli 0.5.1, fijada en package-lock.json
-npm run frames            # crea dist/sequence (ignorada por Git)
-SEQUENCE=dist/sequence npm run setup
-```
-
-`frames` necesita `hero.mp4` en la raíz y FFmpeg. Con `--ignore-scripts` no se descarga el FFmpeg incluido en la CLI: usá uno del `PATH` o indicá su ruta con `FFMPEG_PATH=/ruta/ffmpeg npm run frames`. Ejecuta `scrollframe hero.mp4 --out <carpeta temporal> --base-url /sequence` sin terminal en la entrada, por lo que la CLI solo extrae frames: no pregunta, no instala paquetes ni escribe componentes. La CLI escribe en una carpeta nueva dentro de `dist/` y el resultado pasa a `dist/sequence` solo si termina bien y contiene `manifest.json`. Si falla o se interrumpe, se descarta esa carpeta y no queda salida parcial. Si ya existe `dist/sequence`, `frames` se niega sin tocarla; apartala o borrala para generar otra. No admite argumentos adicionales. `clean` no la elimina. `setup` ejecuta `npm ci` en `demos/html` y en las copias de los cuatro frameworks. Si falta `manifest.json`, indicá la carpeta correcta con `SEQUENCE`. Next.js descarga Geist durante el build.
+**Sobre `frames`:** usa `hero.mp4` si está en la raíz y, si no, `media/sample.mp4`. Necesita FFmpeg: con `--ignore-scripts` no se descarga el FFmpeg incluido en la CLI: usá uno del `PATH` o indicá su ruta con `FFMPEG_PATH=/ruta/ffmpeg npm run frames`. Ejecuta `scrollframe <vídeo> --out <carpeta temporal> --base-url /sequence` sin terminal en la entrada, por lo que la CLI solo extrae frames: no pregunta, no instala paquetes ni escribe componentes. La CLI escribe en una carpeta nueva dentro de `dist/` y el resultado pasa a `dist/sequence` solo si termina bien y contiene `manifest.json`. Si falla o se interrumpe, se descarta esa carpeta y no queda salida parcial. Si ya existe `dist/sequence`, `frames` se niega sin tocarla; apartala o borrala para generar otra. No admite argumentos adicionales. `clean` no la elimina. `setup` ejecuta `npm ci` en `demos/html` y en las copias de los cuatro frameworks. Si falta `dist/sequence/manifest.json`, ejecutá `npm run frames` o indicá otra carpeta con `SEQUENCE`.
 
 Para volver a preparar, detené los servidores y ejecutá `npm run clean` y después `npm run setup`. **`clean` borra todo `dist/shared/` si tiene la marca `.playground` que crea `setup`**, incluidos cambios manuales ahí. No elimina `dist/npm/`, la secuencia original ni `demos/html/node_modules/`. Si la carpeta no tiene la marca, apartala primero. No uses enlaces simbólicos en `dist` ni `dist/shared`.
 
@@ -100,7 +96,7 @@ done
 
 Tratar la secuencia generada como de solo lectura: editar un archivo en el mismo lugar afecta a las cinco demos. Para repetir, apartar primero `dist/shared/`, incluso si falló la preparación. Los builds de Vite y Angular generan copias adicionales en sus salidas; la deduplicación del despliegue sigue pendiente.
 
-Para preparar una sola demo se mantiene `node scripts/prepare-demo.mjs <demo> <secuencia>` con una copia independiente en `dist/npm/<demo>`. HTML obtiene el JS y CSS del paquete instalado. Next.js necesita red para Geist. No se usa `.cli/` ni se copian las instalaciones originales.
+Para preparar una sola demo se mantiene `node scripts/prepare-demo.mjs <demo> <secuencia>` con una copia independiente en `dist/npm/<demo>`. HTML obtiene el JS y CSS del paquete instalado. No se usa `.cli/` ni se copian las instalaciones originales.
 
 Servir cada demo en la raíz de su propio servidor. Para las estáticas usar `python3 -m http.server 8080 --bind 127.0.0.1 --directory <directorio>` con uno de estos directorios: `dist/shared/html`, `dist/shared/react/dist`, `dist/shared/vue/dist` o `dist/shared/angular/dist/angular/browser`. Para Next.js usar `npm start --prefix dist/shared/next -- --hostname 127.0.0.1 --port 3000`. No servir el árbol de dependencias.
 
@@ -240,9 +236,9 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 ### 2. Generar una sola secuencia de prueba
 
-- [ ] Confirmar que `hero.mp4` (unos 82 MB) es el vídeo de referencia y definir dónde conservarlo, fuera de Git, para que CI pueda recuperarlo y verificar su integridad.
+- [x] Versionar un vídeo corto de ejemplo, recortado y comprimido a partir de `hero.mp4` (unos 82 MB, fuera de Git), para que un clon limpio genere la secuencia sin pasos extra. `media/sample.mp4`: 4K, 15,7 s, H.264 CRF 32, 4,3 MB; genera las mismas cuatro variantes que el original.
 - [x] Compartir una única copia local de la secuencia al preparar las cinco demos con `prepare-demo.mjs all`.
-- [x] Generar localmente la secuencia desde `hero.mp4` con `npm run frames` (CLI 0.5.1 fijada y FFmpeg) y usarla con `SEQUENCE=dist/sequence npm run setup`.
+- [x] Generar localmente la secuencia desde `hero.mp4` con `npm run frames` (CLI 0.5.1 fijada y FFmpeg) y usarla con `npm run setup`, que la toma por defecto.
 - [ ] Trasladar a Scrollframe las observaciones de la CLI recogidas en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md): `sharp` con avisos de seguridad, `--yes` sin modo de solo frames y salida de configuración sin terminal.
 - [ ] Ejecutar la CLI de Scrollframe con FFmpeg una vez por conjunto de entradas en CI. Compartir `/sequence/manifest.json`, póster y frames entre las cinco rutas.
 - [ ] Invalidar la caché cuando cambien el vídeo, la configuración o la versión de la CLI. Comprobar que el despliegue no incluye cinco copias ni el MP4 original.
@@ -255,6 +251,9 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 ### 4. Crear el selector
 
+- [ ] Servir en local una página principal con enlaces a las cinco demos, lanzada junto con ellas por `npm run dev`.
+- [ ] Añadir `npm run use-scrollframe <versión>` para pasar las cinco demos y la CLI a otra versión publicada de Scrollframe y dejarlas listas para probar.
+
 - [ ] Mostrar únicamente los cinco iconos oficiales centrados sobre fondo blanco, sin cabecera, pie ni desplazamiento. Adaptar la distribución a pantallas estrechas.
 - [ ] Usar enlaces con nombre accesible, foco visible y respuesta sutil al pasar el cursor. Verificar navegación con teclado y pantalla táctil.
 - [ ] Comprobar que la portada no descarga frames ni código de las aplicaciones.
@@ -265,14 +264,32 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 - [ ] Servir el resultado localmente y comprobar cada enlace, acceso directo y recarga. Verificar que scripts, estilos, manifiesto y frames responden sin errores ni cruces entre aplicaciones.
 - [ ] Comprobar las mismas rutas en una preview de Vercel. Si alguna integración requiere servidor, evaluar un despliegue separado con rewrite antes de recurrir a subdominios visibles.
 
-### 6. Automatizar las pruebas visuales y funcionales
+### 6. Comprobar que cada demo funciona
+
+- [ ] Añadir una comprobación de humo que abra las cinco demos en un navegador y verifique que cargan sin errores, muestran el póster y la secuencia avanza al hacer scroll. Ejecutarla al probar una release nueva.
+
+Las métricas de SEO, rendimiento y calidad visual quedan para la sección 8.
+
+### 7. Automatizar previews y producción
+
+- [ ] Configurar GitHub Actions en este repositorio para instalar, construir y probar las demos en cada PR, con las versiones estables de npm.
+- [ ] Detectar periódicamente desde el playground nuevos commits en `main` de Scrollframe. Para cada nueva revisión detectada, resolver el SHA completo y probar sus paquetes en una preview identificada con ese SHA. Permitir repetirla manualmente sin bloquear Scrollframe.
+- [ ] Configurar el proyecto de Vercel, confirmar el dominio y generar una preview por pull request con enlaces a las cinco rutas.
+- [ ] Publicar producción desde `main`, solo con versiones estables de npm y tras superar la comprobación de humo. Verificar que un fallo conserva la última versión válida.
+- [ ] Mostrar en cada despliegue la versión o el commit de Scrollframe probado y el commit del playground.
+
+### 8. Más adelante: métricas y pruebas visuales
+
+Se abordarán cuando el banco de pruebas funcione en local y desplegado. Sirven para medir cada release de Scrollframe; los fallos se reportan a Scrollframe, no se corrigen aquí.
+
+#### Pruebas visuales y funcionales
 
 - [ ] Crear en este repositorio pruebas Playwright sobre las cinco rutas en Chromium, Firefox y WebKit, tomando como referencia las E2E de Scrollframe sin depender de su código.
 - [ ] Cubrir móvil (375×667, 390×844, 412×915), tablet (768×1024) y escritorio (1366×768, 1920×1080). Complementar la emulación con dispositivos físicos.
 - [ ] Comparar capturas al inicio, mitad y final del scroll. Revisar nitidez, encuadre, proporciones, fijación de la secuencia y ausencia de frames en blanco.
 - [ ] Verificar la selección de imágenes según pantalla y densidad, la carga diferida y el comportamiento con movimiento reducido y ahorro de datos.
 
-### 7. Medir SEO y rendimiento por ruta
+#### SEO y rendimiento por ruta
 
 - [ ] Inspeccionar la respuesta HTML inicial, la página sin JavaScript y el DOM final por separado. Registrar cuándo aparecen el póster, su texto alternativo, sus dimensiones, la prioridad de carga y el contenido semántico.
 - [ ] Ejecutar Lighthouse CI en móvil y escritorio con caché limpia por demo. Conservar resultados por ruta, commit del playground y versión o commit de Scrollframe; comparar varias ejecuciones bajo las mismas condiciones.
@@ -281,14 +298,6 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 Objetivos iniciales, no resultados medidos: LCP ≤ 2,5 s, CLS ≤ 0,1 e INP ≤ 200 ms. Evaluar INP con datos reales de interacción cuando estén disponibles. En Lighthouse, apuntar a rendimiento ≥ 90, SEO 100 y accesibilidad 100. Las puntuaciones no sustituyen la revisión visual ni garantizan indexación.
 
-### 8. Automatizar previews y producción
-
-- [ ] Configurar GitHub Actions en este repositorio para instalar, construir y probar las demos en cada PR, con las versiones estables de npm.
-- [ ] Detectar periódicamente desde el playground nuevos commits en `main` de Scrollframe. Para cada nueva revisión detectada, resolver el SHA completo y probar sus paquetes en una preview identificada con ese SHA. Permitir repetirla manualmente sin bloquear Scrollframe.
-- [ ] Configurar el proyecto de Vercel, confirmar el dominio y generar una preview por pull request con enlaces a las cinco rutas y sus informes.
-- [ ] Publicar producción desde `main`, solo con versiones estables de npm y tras superar los controles acordados. Verificar que un fallo conserva la última versión válida.
-- [ ] Mostrar en cada despliegue la versión o el commit de Scrollframe probado y el commit del playground.
-
 ## Criterio de cierre
 
-Desde una única URL pública se puede abrir y recargar cada implementación, comparar la misma secuencia en móvil y escritorio y consultar los resultados del commit desplegado. Al completar cada fase, adjuntar la evidencia correspondiente junto a sus tareas: comando, informe, captura o URL de preview.
+En local, un clon limpio levanta las cinco demos y su página principal con los comandos del README, y un solo comando las pasa a otra versión de Scrollframe. Desde una única URL pública se puede abrir y recargar cada implementación con la versión de Scrollframe desplegada. Al completar cada fase, adjuntar la evidencia correspondiente junto a sus tareas: comando, informe, captura o URL de preview.

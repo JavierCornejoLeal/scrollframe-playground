@@ -1,7 +1,9 @@
-// Generate the local sequence from hero.mp4 with the pinned @scrollframe/cli into the ignored
+// Generate the local sequence with the pinned @scrollframe/cli into the ignored
 // dist/sequence. The CLI writes to a fresh scratch folder inside dist/ and the result is moved
 // into place only when it contains manifest.json, so a failure never leaves partial output and
-// an existing dist/sequence is never touched. Consume it with SEQUENCE=dist/sequence npm run setup.
+// an existing dist/sequence is never touched. npm run setup uses it by default.
+// The input is hero.mp4 when it exists (full video, kept out of Git); otherwise the versioned
+// short sample media/sample.mp4, so a fresh clone works without extra steps.
 import { spawn } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, rmdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +21,8 @@ function fail(message, code = 1) {
 if (process.argv.length > 2) fail('No se admiten argumentos adicionales.');
 if (stat('dist')?.isSymbolicLink()) fail('No se admiten enlaces simbólicos en dist.');
 if (stat(output)) fail('Ya existe dist/sequence. Apartala o borrala antes de generar otra secuencia.');
-if (!stat('hero.mp4')?.isFile()) fail('Falta hero.mp4 en la raíz del playground.');
+const video = ['hero.mp4', 'media/sample.mp4'].find(path => stat(path)?.isFile());
+if (!video) fail('Falta el vídeo: copiá hero.mp4 a la raíz o restaurá media/sample.mp4.');
 if (!stat(cli)) fail('Falta @scrollframe/cli. Ejecutá npm ci --ignore-scripts en la raíz.');
 
 mkdirSync('dist', { recursive: true });
@@ -28,7 +31,8 @@ const out = scratch + '/sequence';
 const discard = () => rmSync(scratch, { recursive: true, force: true });
 
 // Without a terminal on stdin the CLI only extracts frames: it never asks, installs or scaffolds.
-const child = spawn(cli, ['hero.mp4', '--out', out, '--base-url', '/sequence'],
+if (video !== 'hero.mp4') console.log(`Usando el vídeo de ejemplo ${video}.`);
+const child = spawn(cli, [video, '--out', out, '--base-url', '/sequence'],
   { stdio: ['ignore', 'inherit', 'inherit'] });
 // Forward every stop signal: kill or a supervisor may signal only this process. A terminal
 // Ctrl+C also reaches the CLI through the process group; a repeated SIGINT is harmless.
@@ -54,4 +58,4 @@ if (stat(output)) {
 }
 renameSync(out, output);
 rmdirSync(scratch);
-console.log('Secuencia generada en dist/sequence. Para usarla: SEQUENCE=dist/sequence npm run setup');
+console.log('Secuencia generada en dist/sequence. Siguiente paso: npm run setup');
