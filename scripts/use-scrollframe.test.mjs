@@ -1,7 +1,7 @@
 import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,9 +14,10 @@ const demos = [['html', 'element', '1.0.1'], ['react', 'react', '1.0.2'], ['next
 const manifest = (demo, core, adapter, version) => JSON.stringify({ name: `scrollframe-demo-${demo}`, private: true,
   dependencies: { '@scrollframe/core': core, [`@scrollframe/${adapter}`]: version, 'left-pad': '^1.3.0' } }, null, 2) + '\n';
 
-// Fake npm: logs its arguments, answers `npm view` from registry.json and fails `install` for $FAIL_PREFIX.
+// Fake npm: logs its arguments, answers `npm view` from registry.json, rewrites the lockfile on `install`
+// like npm does and then fails `install` for $FAIL_PREFIX, so a restore has a modified lockfile to undo.
 const fakeNpm = `#!/usr/bin/env node
-const { appendFileSync, readFileSync } = require('node:fs');
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
 const args = process.argv.slice(2);
 appendFileSync('calls', args.join(' ') + '\\n');
 if (args[0] === 'view') {
@@ -29,7 +30,11 @@ if (args[0] === 'view') {
     process.exit(1);
   }
 }
-if (args[0] === 'install' && args.includes(process.env.FAIL_PREFIX)) process.exit(7);
+if (args[0] === 'install') {
+  const prefix = args[args.indexOf('--prefix') + 1];
+  writeFileSync(prefix + '/package-lock.json', 'lock with ' + args.filter(a => a.startsWith('@scrollframe/')).join(' ') + '\\n');
+  if (prefix === process.env.FAIL_PREFIX) process.exit(7);
+}
 `;
 
 function fixture(t, registry) {
@@ -107,12 +112,15 @@ test('si falta una versión en npm no cambia nada', t => {
 });
 
 test('fija la versión exacta en cada demo, refresca su lockfile e indica los siguientes pasos', t => {
-  const { run, read, calls } = fixture(t, all('0.6.0-rc.1'));
+  const { cwd, run, read, calls } = fixture(t, all('0.6.0-rc.1'));
   assert.deepEqual(run(['0.6.0-rc.1']), { status: 0, stderr: '',
     stdout: summary('0.6.0-rc.1', '0.6.0-rc.1', '0.6.0-rc.1') + noSequence });
   assert.equal(calls(), views('0.6.0-rc.1') + installs('0.6.0-rc.1', '0.6.0-rc.1', '0.6.0-rc.1'));
   for (const [demo, adapter] of demos) {
     assert.equal(read(`demos/${demo}/package.json`), manifest(demo, '0.6.0-rc.1', adapter, '0.6.0-rc.1'));
+    assert.equal(read(`demos/${demo}/package-lock.json`),
+      `lock with @scrollframe/core@0.6.0-rc.1 @scrollframe/${adapter}@0.6.0-rc.1\n`);
+    assert.deepEqual(readdirSync(join(cwd, `demos/${demo}`)).sort(), ['package-lock.json', 'package.json'], demo);
   }
 });
 
@@ -154,17 +162,15 @@ test('rechaza un dist/shared sin la marca de setup sin cambiar nada', t => {
   assert.equal(read('dist/shared/keep'), 'original');
 });
 
-test('si npm falla en una demo, la restaura y conserva las ya actualizadas', t => {
-  const { run, read, calls } = fixture(t, all('0.6.0'));
-  assert.deepEqual(run(['0.6.0'], { FAIL_PREFIX: 'demos/next' }), { status: 7,
-    stdout: summary('0.6.0', '0.6.0', '0.6.0').split('\n').slice(0, 2).join('\n') + '\n',
-    stderr: 'npm falló en demos/next; se restauraron su package.json y package-lock.json. '
-      + 'Las demos anteriores ya usan la nueva versión.\n' });
+test('si npm falla en una demo, restaura todas y no deja versiones mezcladas', t => {
+  const { cwd, run, calls, snapshot } = fixture(t, all('0.6.0'));
+  const before = snapshot();
+  assert.deepEqual(run(['0.6.0'], { FAIL_PREFIX: 'demos/next' }), { status: 7, stdout: '',
+    stderr: 'npm falló en demos/next; se restauraron los package.json y package-lock.json de todas las demos. '
+      + 'No se cambió nada.\n' });
   assert.equal(calls(), views('0.6.0') + installs('0.6.0', '0.6.0', '0.6.0').split('\n').slice(0, 3).join('\n') + '\n');
-  for (const [demo, adapter, old] of demos) {
-    const updated = ['html', 'react'].includes(demo);
-    assert.equal(read(`demos/${demo}/package.json`),
-      manifest(demo, updated ? '0.6.0' : '1.0.0', adapter, updated ? '0.6.0' : old), demo);
-    assert.equal(read(`demos/${demo}/package-lock.json`), `lock of ${demo}\n`);
+  assert.deepEqual(snapshot(), before);
+  for (const [demo] of demos) {
+    assert.deepEqual(readdirSync(join(cwd, `demos/${demo}`)).sort(), ['package-lock.json', 'package.json'], demo);
   }
 });

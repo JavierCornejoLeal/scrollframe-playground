@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Moves the five demos to another published Scrollframe release. POSIX only, like the other scripts.
@@ -69,21 +69,47 @@ for (const name of [...new Set(plans.flatMap(plan => plan.names))]) {
 }
 if (missing.length) fail(missing.join('\n') + '\nNo se cambió nada.');
 
-for (const { demo, dir, manifest, lock, pkg, names } of plans) {
-  const changes = names.map(name => `${name} ${pkg.dependencies[name]} -> ${resolved[name]}`);
+// Write through a temporary file and rename it, so an interrupted write never leaves a truncated file.
+function writeAtomic(path, content) {
+  const temporary = `${path}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, content);
+    renameSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+// All demos move together: on any failure, every demo touched so far returns to its original bytes.
+const touched = [];
+function rollback(message, status) {
+  for (const { dir, manifest, lock } of touched) {
+    writeAtomic(dir + '/package.json', manifest);
+    writeAtomic(dir + '/package-lock.json', lock);
+  }
+  fail(`${message}; se restauraron los package.json y package-lock.json de todas las demos. No se cambió nada.`, status);
+}
+
+const summary = [];
+for (const plan of plans) {
+  const { demo, dir, pkg, names } = plan;
+  summary.push(`${demo}: ${names.map(name => `${name} ${pkg.dependencies[name]} -> ${resolved[name]}`).join(', ')}`);
   for (const name of names) pkg.dependencies[name] = resolved[name];
-  writeFileSync(dir + '/package.json', JSON.stringify(pkg, null, 2) + '\n');
+  touched.push(plan);
+  try {
+    writeAtomic(dir + '/package.json', JSON.stringify(pkg, null, 2) + '\n');
+  } catch (error) {
+    console.error(error.message);
+    rollback(`No se pudo escribir ${dir}/package.json`, 1);
+  }
   const result = spawnSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--save-exact', '--no-audit',
     '--no-fund', '--prefix', dir, ...names.map(name => `${name}@${resolved[name]}`)], { stdio: 'inherit' });
   if (result.error || result.status !== 0) {
-    writeFileSync(dir + '/package.json', manifest);
-    writeFileSync(dir + '/package-lock.json', lock);
     if (result.error) console.error(result.error.message);
-    fail(`npm falló en ${dir}; se restauraron su package.json y package-lock.json. `
-      + 'Las demos anteriores ya usan la nueva versión.', result.status || 1);
+    rollback(`npm falló en ${dir}`, result.status || 1);
   }
-  console.log(`${demo}: ${changes.join(', ')}`);
 }
+console.log(summary.join('\n'));
 
 // Leave it ready to test: the home page reads the versions when setup regenerates dist/shared.
 if (rebuild) {
