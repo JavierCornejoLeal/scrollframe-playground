@@ -14,7 +14,7 @@ T1 [done] S1 | Setup readiness and recovery | parent | 75cfa3e; 52 local tests p
 T2 [done] S2 | Server lifecycle and regression checks | parent + verifier | 0b9fa5c
 T3 [done] S3 | Local generation using the published CLI | parent + verifier | dadbda9
 T4 [done] S4 | Forward SIGINT in frames, bound the interruption test, record CLI feedback | parent | 7a7a568
-T5 [in_progress] S5 | Publish two chained PRs without merging | parent | pending
+T5 [done] S5 | Publish two chained PRs without merging | parent | #27 0b9fa5c, #28 on #27
 
 ## Log
 L1. Pues dale
@@ -28,3 +28,4 @@ L8. Que recomendarias tu hacer, mi idea mas que nada es aqui simplemente centrar
 L9. Todo el plan (recomendado)
 L10. T4: RED reproduced (SIGINT to the frames PID only exited 0 and published). GREEN 9/9 frames tests, 65/65 suite. Real CLI with hero.mp4: SIGINT to group and to PID only both exit 1 with empty dist. Feedback stays in docs/scrollframe-feedback.md; the Scrollframe repo is not touched.
 L11. Slice boundary for publishing: servers PR = 75cfa3e..0b9fa5c (fix/playground-local-reliability → main); frames PR = dadbda9..HEAD (feat/playground-frame-generation → fix/playground-local-reliability). Native assess of fb2a51d..7a7a568: medium, review not due.
+L12. Published, unmerged: #27 fix/playground-local-reliability → main (0b9fa5c); #28 feat/playground-frame-generation → #27. No GitHub checks registered. Independent #26 (dependency patches) also open. After merging #27, retarget #28 to main and verify its tree.
