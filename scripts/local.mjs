@@ -29,8 +29,12 @@ if (process.argv.length > 3) fail('No se admiten argumentos adicionales.');
 switch (process.argv[2]) {
   case 'setup': {
     if (stat(output)) fail('Ya existe dist/shared. Ejecutá npm run clean o apartá la carpeta.');
-    const sequence = process.env.SEQUENCE || 'html/sequence';
-    if (!stat(sequence + '/manifest.json')) fail('Falta manifest.json. Indicá la carpeta con SEQUENCE.');
+    // By default use the output of npm run frames; SEQUENCE points to any other folder.
+    const sequence = process.env.SEQUENCE || 'dist/sequence';
+    if (!stat(sequence + '/manifest.json')) {
+      fail(process.env.SEQUENCE ? 'Falta manifest.json. Indicá la carpeta con SEQUENCE.'
+        : 'Falta dist/sequence/manifest.json. Ejecutá npm run frames o indicá otra carpeta con SEQUENCE.');
+    }
     run('npm', 'ci', '--prefix', 'demos/html', '--ignore-scripts');
     run(process.execPath, 'scripts/prepare-demo.mjs', 'all', sequence);
     writeFileSync(marker, '', { flag: 'wx' });

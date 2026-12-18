@@ -28,15 +28,17 @@ integración y el paquete usado. La secuencia se genera con `@scrollframe/cli` 0
   `FFMPEG_PATH`. La CLI lo usa para extraer los frames.
 - Python 3: sirve la demo HTML y las compilaciones estáticas.
 - macOS o Linux. En Windows, usá WSL.
-- El vídeo `hero.mp4` en la raíz del repositorio. **No está en Git** (pesa unos 82 MB): pedilo y
-  copialo a mano.
+
+El vídeo de prueba ya viene en el repositorio: `media/sample.mp4` (4K, 15,7 s, 4,3 MB). Si tenés el
+vídeo original `hero.mp4` (unos 82 MB, fuera de Git), copialo a la raíz y `npm run frames` lo usará
+en su lugar.
 
 ## Levantar todo
 
 ```sh
 npm ci --ignore-scripts          # instala la CLI de Scrollframe fijada en package-lock.json
-npm run frames                   # genera la secuencia desde hero.mp4 en dist/sequence
-SEQUENCE=dist/sequence npm run setup   # prepara las cinco demos con esa secuencia
+npm run frames                   # genera la secuencia en dist/sequence
+npm run setup                    # prepara las cinco demos con esa secuencia
 npm run dev                      # levanta los cinco servidores a la vez
 ```
 

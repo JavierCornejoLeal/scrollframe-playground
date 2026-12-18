@@ -19,18 +19,20 @@ function fixture(t) {
   for (const file of ['package.json', 'scripts/local.mjs']) cpSync(new URL('../' + file, import.meta.url), join(cwd, file));
   write('custom frames/manifest.json', '{}');
   write('scripts/prepare-demo.mjs', `import { appendFileSync, mkdirSync } from 'node:fs';
-    appendFileSync('calls', 'prepare all\\n');
-    if (process.argv[2] !== 'all' || process.argv[3] !== 'custom frames') process.exit(2);
+    appendFileSync('calls', 'prepare ' + process.argv.slice(2).join(' ') + '\\n');
+    if (process.argv[2] !== 'all') process.exit(2);
     mkdirSync('dist/shared', { recursive: true });`);
   write('bin/npm', '#!/bin/sh\necho "$@" >> calls\n');
-  const run = (action) => {
+  const run = (action, env = { SEQUENCE: 'custom frames' }) => {
     const args = JSON.parse(readFileSync(join(cwd, 'package.json'))).scripts[action].split(' ');
     assert.equal(args.shift(), 'node');
-    const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd, encoding: 'utf8',
-      env: { ...process.env, PATH: `${cwd}/bin:${process.env.PATH}`, SEQUENCE: 'custom frames' } });
+    const base = { ...process.env, PATH: `${cwd}/bin:${process.env.PATH}` };
+    delete base.SEQUENCE;
+    const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env: { ...base, ...env } });
     return { status, stdout, stderr };
   };
-  return { cwd, run, write, calls: () => readFileSync(join(cwd, 'calls'), 'utf8') };
+  const calls = () => existsSync(join(cwd, 'calls')) ? readFileSync(join(cwd, 'calls'), 'utf8') : '';
+  return { cwd, run, write, calls };
 }
 
 const frameworks = ['react', 'vue', 'angular', 'next'];
@@ -39,8 +41,24 @@ test('setup instala HTML, prepara all y luego instala las cuatro aplicaciones', 
   const { cwd, run, calls } = fixture(t);
   assert.deepEqual(run('setup'), ok);
   assert.ok(existsSync(join(cwd, 'dist/shared/.ready')));
-  assert.equal(calls(), 'ci --prefix demos/html --ignore-scripts\nprepare all\n'
+  assert.equal(calls(), 'ci --prefix demos/html --ignore-scripts\nprepare all custom frames\n'
     + frameworks.map(d => `ci --prefix dist/shared/${d} --ignore-scripts\n`).join(''));
+});
+
+test('setup usa por defecto la secuencia de npm run frames en dist/sequence', t => {
+  const { run, write, calls } = fixture(t);
+  write('dist/sequence/manifest.json', '{}');
+  assert.deepEqual(run('setup', {}), ok);
+  assert.equal(calls(), 'ci --prefix demos/html --ignore-scripts\nprepare all dist/sequence\n'
+    + frameworks.map(d => `ci --prefix dist/shared/${d} --ignore-scripts\n`).join(''));
+});
+
+test('setup sin secuencia indica npm run frames y no instala nada', t => {
+  const { cwd, run, calls } = fixture(t);
+  assert.deepEqual(run('setup', {}), { status: 1, stdout: '',
+    stderr: 'Falta dist/sequence/manifest.json. Ejecutá npm run frames o indicá otra carpeta con SEQUENCE.\n' });
+  assert.equal(calls(), '');
+  assert.equal(existsSync(join(cwd, 'dist/shared')), false);
 });
 
 test('build compila las cuatro aplicaciones preparadas; HTML ya es estático', t => {
@@ -84,7 +102,7 @@ test('una instalación fallida no permite compilar pero sí limpiar', t => {
   const { cwd, run, calls, write } = fixture(t);
   write('bin/npm', '#!/bin/sh\necho "$@" >> calls\nif [ "$3" = dist/shared/vue ]; then exit 8; fi\n');
   assert.deepEqual(run('setup'), { status: 8, stdout: '', stderr: '' });
-  const expected = 'ci --prefix demos/html --ignore-scripts\nprepare all\n'
+  const expected = 'ci --prefix demos/html --ignore-scripts\nprepare all custom frames\n'
     + 'ci --prefix dist/shared/react --ignore-scripts\nci --prefix dist/shared/vue --ignore-scripts\n';
   assert.equal(calls(), expected);
   assert.equal(existsSync(join(cwd, 'dist/shared/.ready')), false);

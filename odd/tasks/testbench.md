@@ -13,8 +13,8 @@ S5. Order: "Ambos, en ese orden (recomendado)" — "Primero la portada y despué
 ## Tasks
 T0 [done] S2 | README with real commands, URLs and requirements | parent | 1f1ab3c
 T1 [done] S1, S3 | Realign ROADMAP objective and sections | parent | this commit
-T2 [in_progress] S4 | Versioned sample video; frames and setup work from a fresh clone | parent | pending
-T3 [pending] S5 | Local home page linking the five demos, started with npm run dev | pending | pending
+T2 [done] S4 | Versioned sample video; frames and setup work from a fresh clone | parent | this commit
+T3 [in_progress] S5 | Local home page linking the five demos, started with npm run dev | pending | pending
 T4 [pending] S5 | npm run use-scrollframe <version> for the five demos | pending | pending
 
 ## Log
@@ -25,3 +25,4 @@ L4. README fix before commit: npm ci --ignore-scripts does not download ffmpeg-s
 L5. T1: objective and out-of-scope rewritten; sections 6 (visual tests) and 7 (SEO/performance) replaced by one smoke check; home page and use-scrollframe tasks added to section 4; hero.mp4 item now the versioned sample video; closing criterion is local-first.
 L6. A ver, sigo queriendo realmente metricas y demas, pero lo pondria mas como para mas adelante, al final lo que busco es simplemente un banco de pruebas, donde podamos probar todas las actualizaciones de scrollframe en vivo por asi decirlo tanto en local como en despliegue por asi decirlo, por eso tenemos que tenerlo en cuenta tambien pero mas adelante
 L7. T1 reopened and fixed: the removed sections 6–7 restored verbatim as section 8 "Más adelante: métricas y pruebas visuales"; out-of-scope line rewritten as priority.
+L8. T2: media/sample.mp4 = hero.mp4 4K re-encoded H.264 CRF 32, no audio, 4.3 MB (CRF 28: 8.3 MB; 1440p CRF 26: 4.9 MB but changes mobile variant size). frames uses hero.mp4 if present, else the sample; setup defaults to dist/sequence. RED 5 new/changed tests, GREEN 18/18. Fresh copy without hero.mp4: README flow works, frames 61 s, 235 frames per variant, same four sizes, npm test 72/72.
