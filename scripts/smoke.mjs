@@ -95,21 +95,35 @@ async function contributes(page, element) {
   }
 }
 
+// The poster must be loaded, inside the viewport, not hidden by itself or an ancestor, not covered by a
+// drawn canvas and visible on screen. A complete poster may reach the screen a moment later, so the whole
+// condition is retried until the timeout expires.
+async function showsPoster(page) {
+  const deadline = Date.now() + timeout;
+  do {
+    const poster = await page.waitForFunction(() => [...document.images].find(img => {
+      const box = img.getBoundingClientRect();
+      return /\/poster\.\w+$/.test(new URL(img.currentSrc || img.src).pathname) && img.complete &&
+        img.naturalWidth > 0 && box.width > 0 && box.height > 0 && box.right > 0 && box.bottom > 0 &&
+        box.left < innerWidth && box.top < innerHeight &&
+        img.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    }), null, { timeout: Math.max(1, deadline - Date.now()) }).catch(() => null);
+    // Evidence only counts when the whole attempt finished before the deadline.
+    const shown = poster && !drawn(await within(page.evaluate(sample))) && await contributes(page, poster);
+    await poster?.dispose();
+    if (shown && Date.now() <= deadline) return true;
+    await delay(100);
+  } while (Date.now() < deadline);
+  return false;
+}
+
 // Returns the reason the demo fails, or nothing when it passes.
 async function inspect(page, url, release) {
   // Frames are held back, so a frame in an eager <img> would hold the load event too.
   const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout }).catch(() => null);
   if (!response?.ok()) return 'la página no carga';
 
-  // The poster must be loaded, inside the viewport and not hidden by itself or an ancestor.
-  const poster = await page.waitForFunction(() => [...document.images].find(img => {
-    const box = img.getBoundingClientRect();
-    return /\/poster\.\w+$/.test(new URL(img.currentSrc || img.src).pathname) && img.complete &&
-      img.naturalWidth > 0 && box.width > 0 && box.height > 0 && box.right > 0 && box.bottom > 0 &&
-      box.left < innerWidth && box.top < innerHeight &&
-      img.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-  }), null, { timeout }).catch(() => null);
-  if (!poster || drawn(await within(page.evaluate(sample))) || !await contributes(page, poster)) return 'no muestra el póster cargado';
+  if (!await showsPoster(page)) return 'no muestra el póster cargado';
 
   release();
   if (!await page.waitForLoadState('load', { timeout }).then(() => true, () => false)) return 'la página no carga';

@@ -18,3 +18,4 @@ dist/
 /php/
 /react/
 /vue/
+.vercel/

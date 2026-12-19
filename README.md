@@ -136,12 +136,45 @@ push a `main` y a mano desde GitHub Actions. En Ubuntu con Node 24 y npm 12 inst
 dependencias fijadas en los lockfiles (sin `use-scrollframe`), ejecuta `npm test`, `npm run frames`
 con `media/sample.mp4`, `npm run setup` y `npm run build`, instala Chromium y termina con
 `node --test scripts/smoke.spec.mjs` y `scripts/ci-smoke.sh`. Si falla, guarda `dist/preview.log`
-como artefacto `preview-log`.
+como artefacto `preview-log`; si pasa, guarda `dist/site` como artefacto `site`.
+
+Después, el job `deploy` sube ese mismo `dist/site` a Vercel con
+[`scripts/vercel-deploy.sh`](scripts/vercel-deploy.sh) y la CLI `vercel@69.5.1` (Build Output API:
+`.vercel/output/static` y `config.json`; Vercel no compila nada) y ejecuta `npm run smoke` contra
+la URL del despliegue:
+
+- En cada pull request del repositorio (no de forks) y en las ejecuciones manuales fuera de `main`,
+  crea una preview (entorno `preview`). En la PR deja un comentario, que se actualiza en cada
+  ejecución, con el commit, la URL y los enlaces a la portada y a las cinco demos. Si el despliegue
+  o la comprobación fallan, el comentario lo dice para ese commit, así nunca queda un éxito viejo.
+- En cada push a `main` y en las ejecuciones manuales sobre `main`, crea un despliegue de producción
+  sin asignarle el dominio, lo comprueba y solo si pasa lo promueve a
+  <https://scrollframe-playground.vercel.app> (entorno `production`). Si la comprobación falla,
+  sigue publicada la versión anterior. El script solo publica producción si la ejecución es
+  exactamente de `refs/heads/main` (distingue mayúsculas) y si el commit sigue siendo la cabeza de
+  `main` (`git ls-remote origin refs/heads/main`) antes de desplegar y otra vez antes de promover:
+  si llegó un push más nuevo, termina sin error y deja que esa ejecución publique. Los despliegues
+  de producción nunca corren en paralelo ni se cancelan a mitad.
+
+El enlace del entorno ("View deployment") solo aparece cuando el despliegue pasó la comprobación
+(y, en producción, fue promovido). El token llega a la CLI de Vercel por el entorno, nunca en los
+argumentos, y `npm run smoke` y `git ls-remote` corren sin la variable `VERCEL_TOKEN` (otro proceso
+del mismo usuario en el runner todavía podría leerla del entorno del script). Si una ejecución de
+`main` no publica porque llegó un commit más nuevo, lo marca con un aviso en GitHub Actions.
+
+Configuración única: el proyecto `scrollframe-playground` del equipo `javier-cornejo` ya existe y
+las variables `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID` del repositorio ya están cargadas. Falta el
+token: crealo en <https://vercel.com/account/tokens> con alcance en el equipo `javier-cornejo` y
+cargalo como secreto del repositorio con `gh secret set VERCEL_TOKEN` (lo pide sin mostrarlo).
+Sin ese secreto el job `deploy` falla con un mensaje que explica cómo crearlo.
 
 Las actions están fijadas por SHA de commit. Un commit nuevo en una PR cancela la ejecución
-anterior de esa PR; cada push a `main` tiene su propia ejecución. `npm test` incluye
-`scripts/ci-workflow.test.mjs`, que lee el YAML, y `scripts/ci-smoke.test.mjs`, que prueba
-`scripts/ci-smoke.sh` con servidores de prueba en el puerto 8000 (se saltan si está ocupado).
+anterior de esa PR; los pushes a `main` y las ejecuciones manuales tienen su propia ejecución y
+nunca se cancelan. `npm test` incluye
+`scripts/ci-workflow.test.mjs`, que lee el YAML, `scripts/ci-smoke.test.mjs`, que prueba
+`scripts/ci-smoke.sh` con servidores de prueba en el puerto 8000 (se saltan si está ocupado), y
+`scripts/vercel-deploy.test.mjs`, que prueba `scripts/vercel-deploy.sh` con una CLI de Vercel
+simulada, sin red ni cuenta.
 
 ## Otros comandos
 
@@ -154,6 +187,7 @@ anterior de esa PR; cada push a `main` tiene su propia ejecución. `npm test` in
 | `npm test` | Ejecuta las pruebas del playground, sin navegador. |
 | `node --test scripts/smoke.spec.mjs` | Prueba `npm run smoke` en Chromium con páginas de ejemplo. Requiere `npx playwright install chromium`. |
 | `scripts/ci-smoke.sh` | Levanta `npm run preview`, ejecuta `npm run smoke` y detiene el servidor. |
+| `scripts/vercel-deploy.sh preview\|production` | Lo usa CI: sube `dist/site` a Vercel, ejecuta `npm run smoke` contra el despliegue y, en producción, lo promueve si pasa. Necesita `VERCEL_TOKEN`, `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID`. |
 | `npm run clean` | Borra `dist/shared` para volver a ejecutar `setup`. No toca `dist/sequence`. |
 
 Para regenerar la secuencia, borrá `dist/sequence` y volvé a ejecutar `npm run frames`:
@@ -188,4 +222,5 @@ trasladarlos al repositorio de Scrollframe.
 ## Estado
 
 - Funciona en local con las versiones publicadas indicadas arriba.
-- Pendiente: el despliegue en Vercel. El detalle está en [`ROADMAP.md`](ROADMAP.md).
+- El despliegue en Vercel está preparado en CI; falta cargar el secreto `VERCEL_TOKEN` y la primera
+  ejecución real. El detalle está en [`ROADMAP.md`](ROADMAP.md).
