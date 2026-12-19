@@ -4,35 +4,47 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
 
-const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-const runs = [...workflow.matchAll(/^\s*(?:- )?run: (.+)$/gm)].map(match => match[1].trim());
+const workflow = parse(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'));
+const steps = workflow.jobs.demos.steps;
+const runs = steps.filter(step => step.run).map(step => step.run.trim());
 const position = command => runs.findIndex(run => run.startsWith(command));
 
-test('runs on every pull request and on main', () => {
-  assert.match(workflow, /^on:\n(?:.*\n)*?\s+pull_request:/m);
-  assert.match(workflow, /push:\n\s+branches: \[main\]/);
+test('runs on every pull request, on pushes to main and by hand', () => {
+  assert.deepEqual(Object.keys(workflow.on).sort(), ['pull_request', 'push', 'workflow_dispatch']);
+  assert.deepEqual(workflow.on.push, { branches: ['main'] });
 });
 
 test('installs, generates, prepares, builds and tests in order', () => {
-  const steps = ['npm ci --ignore-scripts', 'npm test', 'npm run frames', 'npm run setup',
+  const expected = ['npm ci --ignore-scripts', 'npm test', 'npm run frames', 'npm run setup',
     'npm run build', 'npx playwright install --with-deps chromium',
     'node --test scripts/smoke.spec.mjs', 'scripts/ci-smoke.sh'];
-  const positions = steps.map(position);
-  steps.forEach((step, index) => assert.notEqual(positions[index], -1, `missing step: ${step}`));
+  const positions = expected.map(position);
+  expected.forEach((step, index) => assert.notEqual(positions[index], -1, `missing step: ${step}`));
   assert.deepEqual([...positions].sort((a, b) => a - b), positions);
 });
 
 test('uses the stable npm versions pinned in the lockfiles', () => {
-  assert.doesNotMatch(workflow, /use-scrollframe|npm install(?! -g npm@)|npm i /);
-  assert.match(workflow, /node-version: 24/);
-  assert.match(workflow, /npm install -g npm@12\.2\.0/);
+  for (const run of runs) {
+    assert.doesNotMatch(run, /use-scrollframe|npm (install|i)\b(?! -g npm@12\.2\.0$)/, run);
+  }
+  assert.equal(steps.find(step => step.with?.['node-version'])?.with['node-version'], 24);
+  assert.ok(runs.includes('npm install -g npm@12.2.0'));
 });
 
 test('reads repository contents only', () => {
-  assert.match(workflow, /^permissions:\n\s+contents: read$/m);
+  assert.deepEqual(workflow.permissions, { contents: 'read' });
 });
 
-test('cancels superseded pull request runs but verifies every push to main', () => {
-  assert.match(workflow, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
+test('pins every action to a full commit SHA', () => {
+  const actions = steps.filter(step => step.uses).map(step => step.uses);
+  assert.ok(actions.length > 0);
+  for (const action of actions) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/, action);
+});
+
+test('cancels superseded pull request runs and gives every push its own run', () => {
+  const { group, 'cancel-in-progress': cancel } = workflow.concurrency;
+  assert.equal(group, "ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}");
+  assert.equal(cancel, true);
 });

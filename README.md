@@ -138,6 +138,11 @@ con `media/sample.mp4`, `npm run setup` y `npm run build`, instala Chromium y te
 `node --test scripts/smoke.spec.mjs` y `scripts/ci-smoke.sh`. Si falla, guarda `dist/preview.log`
 como artefacto `preview-log`.
 
+Las actions están fijadas por SHA de commit. Un commit nuevo en una PR cancela la ejecución
+anterior de esa PR; cada push a `main` tiene su propia ejecución. `npm test` incluye
+`scripts/ci-workflow.test.mjs`, que lee el YAML, y `scripts/ci-smoke.test.mjs`, que prueba
+`scripts/ci-smoke.sh` con servidores de prueba en el puerto 8000 (se saltan si está ocupado).
+
 ## Otros comandos
 
 | Comando | Qué hace |

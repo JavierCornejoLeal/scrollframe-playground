@@ -273,7 +273,7 @@ Las métricas de SEO, rendimiento y calidad visual quedan para la sección 8.
 
 ### 7. Automatizar previews y producción
 
-- [x] Configurar GitHub Actions en este repositorio para instalar, construir y probar las demos en cada PR, con las versiones estables de npm. `.github/workflows/ci.yml` (PR, push a `main` y manual): Node 24, npm 12 y FFmpeg de Ubuntu; `npm ci --ignore-scripts`, `npm test`, `frames`, `setup`, `build`, Chromium, `node --test scripts/smoke.spec.mjs` y `scripts/ci-smoke.sh`. `scripts/ci-workflow.test.mjs` comprueba su estructura.
+- [x] Configurar GitHub Actions en este repositorio para instalar, construir y probar las demos en cada PR, con las versiones estables de npm. `.github/workflows/ci.yml` (PR, push a `main` y manual): Node 24, npm 12 y FFmpeg de Ubuntu; `npm ci --ignore-scripts`, `npm test`, `frames`, `setup`, `build`, Chromium, `node --test scripts/smoke.spec.mjs` y `scripts/ci-smoke.sh`. Actions fijadas por SHA; cada push tiene su propia ejecución y en las PR se cancela la anterior. `scripts/ci-workflow.test.mjs` comprueba su estructura y `scripts/ci-smoke.test.mjs` el comportamiento de `scripts/ci-smoke.sh`.
 - [ ] Detectar periódicamente desde el playground nuevos commits en `main` de Scrollframe. Para cada nueva revisión detectada, resolver el SHA completo y probar sus paquetes en una preview identificada con ese SHA. Permitir repetirla manualmente sin bloquear Scrollframe.
 - [ ] Configurar el proyecto de Vercel, confirmar el dominio y generar una preview por pull request con enlaces a las cinco rutas.
 - [ ] Publicar producción desde `main`, solo con versiones estables de npm y tras superar la comprobación de humo. Verificar que un fallo conserva la última versión válida.

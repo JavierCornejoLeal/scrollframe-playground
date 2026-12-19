@@ -1,0 +1,110 @@
+// Behavior of scripts/ci-smoke.sh in a scratch copy: a stub scripts/serve.mjs stands in for the
+// preview server on port 8000 and a stub npm run smoke exits with SMOKE_EXIT. The tests need
+// port 8000 free and are skipped, with the reason, when it is busy.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const root = new URL('../', import.meta.url);
+const portFree = () => new Promise(resolve => {
+  const probe = createServer().once('error', () => resolve(false));
+  probe.listen(8000, '127.0.0.1', () => probe.close(() => resolve(true)));
+});
+const skip = await portFree() ? false : 'el puerto 8000 está ocupado';
+
+const serveStub = `
+import { createServer } from 'node:http';
+import { writeFileSync } from 'node:fs';
+writeFileSync('started', String(process.pid));
+if (process.env.PREVIEW_FAILS) { console.error('preview stub failed'); process.exit(1); }
+const server = createServer((request, response) => response.end('ok'));
+server.listen(8000, '127.0.0.1');
+process.on('SIGTERM', () => server.close(() => { writeFileSync('stopped', ''); process.exit(0); }));
+`;
+
+function scratch() {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-smoke-'));
+  mkdirSync(join(dir, 'scripts'));
+  mkdirSync(join(dir, 'dist'));
+  cpSync(new URL('scripts/ci-smoke.sh', root), join(dir, 'scripts/ci-smoke.sh'));
+  writeFileSync(join(dir, 'scripts/serve.mjs'), serveStub);
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    scripts: { smoke: 'node -e "process.exit(Number(process.env.SMOKE_EXIT))"' },
+  }));
+  return dir;
+}
+
+function run(dir, env = {}, { terminateAfterStart = false } = {}) {
+  return new Promise(resolve => {
+    const child = spawn(join(dir, 'scripts/ci-smoke.sh'), [],
+      { env: { ...process.env, SMOKE_EXIT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    if (terminateAfterStart) {
+      const wait = setInterval(() => {
+        if (existsSync(join(dir, 'started'))) { clearInterval(wait); child.kill('SIGTERM'); }
+      }, 50);
+    }
+    child.on('close', code => resolve({ code, stderr }));
+  });
+}
+
+async function withScratch(body) {
+  const dir = scratch();
+  try {
+    await body(dir);
+    assert.ok(await portFree(), 'port 8000 must be free afterwards');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('runs the same command as npm run preview', () => {
+  const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+  const script = readFileSync(new URL('scripts/ci-smoke.sh', root), 'utf8');
+  assert.match(script, new RegExp(`^${pkg.scripts.preview} > dist/preview\\.log 2>&1 &$`, 'm'));
+});
+
+test('passes and stops the server when the smoke check passes', { skip }, () => withScratch(async dir => {
+  const { code } = await run(dir);
+  assert.equal(code, 0);
+  assert.ok(existsSync(join(dir, 'stopped')));
+}));
+
+test('returns the smoke exit code and stops the server when it fails', { skip }, () => withScratch(async dir => {
+  const { code } = await run(dir, { SMOKE_EXIT: '3' });
+  assert.equal(code, 3);
+  assert.ok(existsSync(join(dir, 'stopped')));
+}));
+
+test('fails with the server log when the preview dies before answering', { skip }, () => withScratch(async dir => {
+  const { code, stderr } = await run(dir, { PREVIEW_FAILS: '1' });
+  assert.equal(code, 1);
+  assert.match(stderr, /El servidor de preview no respondió en http:\/\/127\.0\.0\.1:8000\//);
+  assert.match(stderr, /preview stub failed/);
+}));
+
+test('exits 130 and stops the server on SIGTERM', { skip }, () => withScratch(async dir => {
+  const { code } = await run(dir, { SMOKE_EXIT: '0' }, { terminateAfterStart: true });
+  assert.equal(code, 130);
+  assert.ok(existsSync(join(dir, 'stopped')));
+}));
+
+test('refuses a busy port 8000 without starting the preview', { skip }, () => withScratch(async dir => {
+  const busy = createHttpServer((request, response) => response.end('busy'));
+  await new Promise(resolve => busy.listen(8000, '127.0.0.1', resolve));
+  try {
+    const { code, stderr } = await run(dir);
+    assert.equal(code, 1);
+    assert.equal(stderr, 'Ya hay un servidor en http://127.0.0.1:8000/. Detenelo antes de ejecutar este script.\n');
+    assert.ok(!existsSync(join(dir, 'started')));
+  } finally {
+    busy.closeAllConnections();
+    await new Promise(resolve => busy.close(resolve));
+  }
+}));
