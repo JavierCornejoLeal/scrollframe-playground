@@ -158,7 +158,9 @@ la URL del despliegue:
 
 El enlace del entorno ("View deployment") solo aparece cuando el despliegue pasó la comprobación
 (y, en producción, fue promovido). El token llega a la CLI de Vercel por el entorno, nunca en los
-argumentos, y `npm run smoke` corre sin él.
+argumentos, y `npm run smoke` y `git ls-remote` corren sin la variable `VERCEL_TOKEN` (otro proceso
+del mismo usuario en el runner todavía podría leerla del entorno del script). Si una ejecución de
+`main` no publica porque llegó un commit más nuevo, lo marca con un aviso en GitHub Actions.
 
 Configuración única: el proyecto `scrollframe-playground` del equipo `javier-cornejo` ya existe y
 las variables `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID` del repositorio ya están cargadas. Falta el

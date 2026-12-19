@@ -62,15 +62,6 @@ main_head() {
   fi
 }
 
-# A newer push to main runs its own deploy; this older run must not overwrite it.
-if [ "$mode" = production ]; then
-  main_head
-  if [ "$head" != "$GITHUB_SHA" ]; then
-    echo "main ya está en $head: no se despliega $GITHUB_SHA. La ejecución del commit más nuevo publica producción."
-    exit 0
-  fi
-fi
-
 # The pull request comment when the preview fails, so it never keeps an older success.
 preview_failed() {
   if [ "$mode" = preview ]; then
@@ -78,9 +69,20 @@ preview_failed() {
   fi
 }
 
+# A newer push to main runs its own deploy; this older run must not overwrite it.
+if [ "$mode" = production ]; then
+  main_head
+  if [ "$head" != "$GITHUB_SHA" ]; then
+    # ::warning:: makes the skipped publish visible as a GitHub annotation.
+    echo "::warning::main ya está en $head: no se despliega $GITHUB_SHA. La ejecución del commit más nuevo publica producción."
+    exit 0
+  fi
+fi
+
 # Build Output API v3: static files only, Vercel builds nothing.
 prepare_failed() {
   echo 'No se pudo preparar la Build Output en .vercel/output.' >&2
+  preview_failed 'No se pudo preparar la Build Output en .vercel/output.'
   exit 1
 }
 rm -rf .vercel/output || prepare_failed
@@ -93,13 +95,14 @@ echo '{"version":3}' > .vercel/output/config.json || prepare_failed
 # shellcheck disable=SC2086 # $vercel and $deploy_args are word lists.
 out=$($vercel deploy $deploy_args)
 status=$?
-if [ $status -ne 0 ]; then
-  echo 'Vercel no pudo crear el despliegue.' >&2
-  preview_failed 'Vercel no pudo crear el despliegue.'
-  exit $status
-fi
 url=$(printf '%s\n' "$out" | grep '^https://' | tail -n 1)
 url=${url%/}
+if [ $status -ne 0 ]; then
+  echo 'Vercel no pudo crear el despliegue.' >&2
+  if [ -n "$url" ]; then preview_failed "Vercel no pudo crear el despliegue: $url"
+  else preview_failed 'Vercel no pudo crear el despliegue.'; fi
+  exit $status
+fi
 if [ -z "$url" ]; then
   echo 'Vercel no devolvió la URL del despliegue.' >&2
   preview_failed 'Vercel no devolvió la URL del despliegue.'
@@ -123,7 +126,7 @@ fi
 if [ "$mode" = production ]; then
   main_head
   if [ "$head" != "$GITHUB_SHA" ]; then
-    echo "main ya está en $head: no se promueve $url ($GITHUB_SHA). La ejecución del commit más nuevo publica producción."
+    echo "::warning::main ya está en $head: no se promueve $url ($GITHUB_SHA). La ejecución del commit más nuevo publica producción."
     exit 0
   fi
   # shellcheck disable=SC2086

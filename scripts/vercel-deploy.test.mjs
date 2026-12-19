@@ -262,7 +262,7 @@ test('production: skips the deploy when main already moved on', { timeout: 30000
   () => withScratch(async dir => {
     const { code, stdout, stderr } = await run(dir, ['production'], { ...main, MAIN_HEADS: newer });
     assert.equal(code, 0);
-    assert.equal(stdout, `main ya está en ${newer}: no se despliega ${sha}. ` +
+    assert.equal(stdout, `::warning::main ya está en ${newer}: no se despliega ${sha}. ` +
       'La ejecución del commit más nuevo publica producción.\n');
     assert.equal(stderr, '');
     assert.deepEqual(calls(dir), []);
@@ -276,7 +276,7 @@ test('production: does not promote when main moved on during the smoke check', {
   () => withScratch(async dir => {
     const { code, stdout } = await run(dir, ['production'], { ...main, MAIN_HEADS: `${sha},${newer}` });
     assert.equal(code, 0);
-    assert.ok(stdout.endsWith(`main ya está en ${newer}: no se promueve ${url} (${sha}). ` +
+    assert.ok(stdout.endsWith(`::warning::main ya está en ${newer}: no se promueve ${url} (${sha}). ` +
       'La ejecución del commit más nuevo publica producción.\n'), stdout);
     assert.deepEqual(calls(dir), [staged]);
     assert.deepEqual(lsRemote(dir), [headOfMain, headOfMain]);
@@ -297,12 +297,13 @@ test('production: fails when the head of main cannot be read', { timeout: 30000 
 test('stops before deploying when dist/site cannot be copied', { timeout: 30000 },
   () => withScratch(async dir => {
     chmodSync(join(dir, 'dist/site/html/index.html'), 0o000);
-    const { code, stderr } = await run(dir, ['preview']);
+    const { code, stderr } = await run(dir, ['preview'], { COMMIT_SHA: newer });
     assert.equal(code, 1);
     assert.ok(stderr.endsWith('No se pudo preparar la Build Output en .vercel/output.\n'), stderr);
     assert.deepEqual(calls(dir), []);
     assert.equal(smoke(dir), null);
-    assert.ok(!existsSync(join(dir, 'dist/vercel-preview.md')));
+    assert.equal(read(dir, 'dist/vercel-preview.md'), `La preview de Vercel falló para el commit ${newer}.\n\n` +
+      'No se pudo preparar la Build Output en .vercel/output.\n');
   }));
 
 test('fails with setup instructions when VERCEL_TOKEN is empty', { timeout: 30000 },
@@ -340,3 +341,16 @@ test('rejects an unknown mode', { timeout: 30000 }, () => withScratch(async dir 
   }
   assert.deepEqual(calls(dir), []);
 }));
+
+test('preview: includes a known URL when deployment exits unsuccessfully', { timeout: 30000 },
+  () => withScratch(async dir => {
+    writeFileSync(join(dir, 'vercel-stub.mjs'),
+      `console.log(${JSON.stringify(url + '/')}); process.exitCode = 5;`);
+    const result = await run(dir, ['preview'], { COMMIT_SHA: newer });
+    assert.equal(result.code, 5);
+    assert.equal(smoke(dir), null);
+    assert.equal(read(dir, 'github-output'), '');
+    assert.equal(read(dir, 'dist/vercel-preview.md'), `La preview de Vercel falló para el commit ${newer}.\n\n` +
+      `Vercel no pudo crear el despliegue: ${url}\n`);
+    assertTokenHidden(dir, result);
+  }));
