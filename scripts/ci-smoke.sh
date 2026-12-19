@@ -1,0 +1,32 @@
+#!/bin/sh
+# Serve dist/site with npm run preview, wait until it answers, run npm run smoke against it and
+# stop the server. Used by CI; locally it is the same as running preview and smoke in two
+# terminals. The server log is kept in dist/preview.log.
+set -u
+cd "$(dirname "$0")/.."
+
+url=http://127.0.0.1:8000/
+if curl -s -o /dev/null "$url"; then
+  echo "Ya hay un servidor en $url. Detenelo antes de ejecutar este script." >&2
+  exit 1
+fi
+
+# Run serve.mjs directly so the EXIT trap signals the supervisor itself, which stops its server.
+node scripts/serve.mjs preview > dist/preview.log 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null; wait "$server" 2>/dev/null' EXIT
+trap 'exit 130' INT TERM
+
+ready=
+for _ in $(seq 60); do
+  if curl -sf -o /dev/null "$url"; then ready=1; break; fi
+  if ! kill -0 "$server" 2>/dev/null; then break; fi
+  sleep 1
+done
+if [ -z "$ready" ]; then
+  echo "El servidor de preview no respondió en $url:" >&2
+  cat dist/preview.log >&2
+  exit 1
+fi
+
+npm run smoke

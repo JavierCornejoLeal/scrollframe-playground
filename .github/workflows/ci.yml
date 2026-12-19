@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new commit on a pull request cancels its previous run. Pushes and manual runs get their own
+# group keyed by event and commit, so a manual run never cancels a push run and no push to main
+# is cancelled or dropped from the queue.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  demos:
+    name: Install, build and smoke-test the five demos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            demos/*/package-lock.json
+
+      - name: Use npm 12
+        run: npm install -g npm@12.2.0
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install the pinned CLI and Playwright
+        run: npm ci --ignore-scripts
+
+      - name: Playground tests
+        run: npm test
+
+      - name: Generate the sequence from media/sample.mp4
+        run: npm run frames
+
+      - name: Prepare the five demos
+        run: npm run setup
+
+      - name: Build the site with subpaths
+        run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke check fixtures
+        run: node --test scripts/smoke.spec.mjs
+
+      - name: Smoke check the five demos on npm run preview
+        run: scripts/ci-smoke.sh
+
+      - name: Keep the preview log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-log
+          path: dist/preview.log
+          if-no-files-found: ignore

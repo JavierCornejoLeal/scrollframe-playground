@@ -125,6 +125,24 @@ Las pruebas del propio comando abren Chromium sobre páginas de ejemplo, así qu
 node --test scripts/smoke.spec.mjs
 ```
 
+`scripts/ci-smoke.sh` hace las dos cosas en una terminal: levanta `npm run preview`, espera a que
+responda, ejecuta `npm run smoke` y detiene el servidor. Requiere `npm run build` y el puerto 8000
+libre; el registro del servidor queda en `dist/preview.log`.
+
+## Integración continua
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada pull request, en cada
+push a `main` y a mano desde GitHub Actions. En Ubuntu con Node 24 y npm 12 instala FFmpeg y las
+dependencias fijadas en los lockfiles (sin `use-scrollframe`), ejecuta `npm test`, `npm run frames`
+con `media/sample.mp4`, `npm run setup` y `npm run build`, instala Chromium y termina con
+`node --test scripts/smoke.spec.mjs` y `scripts/ci-smoke.sh`. Si falla, guarda `dist/preview.log`
+como artefacto `preview-log`.
+
+Las actions están fijadas por SHA de commit. Un commit nuevo en una PR cancela la ejecución
+anterior de esa PR; cada push a `main` tiene su propia ejecución. `npm test` incluye
+`scripts/ci-workflow.test.mjs`, que lee el YAML, y `scripts/ci-smoke.test.mjs`, que prueba
+`scripts/ci-smoke.sh` con servidores de prueba en el puerto 8000 (se saltan si está ocupado).
+
 ## Otros comandos
 
 | Comando | Qué hace |
@@ -135,6 +153,7 @@ node --test scripts/smoke.spec.mjs
 | `npm run smoke [-- URL]` | Comprueba las cinco demos en Chromium contra `npm run preview` o la URL indicada. |
 | `npm test` | Ejecuta las pruebas del playground, sin navegador. |
 | `node --test scripts/smoke.spec.mjs` | Prueba `npm run smoke` en Chromium con páginas de ejemplo. Requiere `npx playwright install chromium`. |
+| `scripts/ci-smoke.sh` | Levanta `npm run preview`, ejecuta `npm run smoke` y detiene el servidor. |
 | `npm run clean` | Borra `dist/shared` para volver a ejecutar `setup`. No toca `dist/sequence`. |
 
 Para regenerar la secuencia, borrá `dist/sequence` y volvé a ejecutar `npm run frames`:
