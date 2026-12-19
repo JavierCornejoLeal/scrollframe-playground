@@ -20,11 +20,14 @@ const skip = await portFree() ? false : 'el puerto 8000 está ocupado';
 const serveStub = `
 import { createServer } from 'node:http';
 import { writeFileSync } from 'node:fs';
-writeFileSync('started', String(process.pid));
 if (process.env.PREVIEW_FAILS) { console.error('preview stub failed'); process.exit(1); }
 const server = createServer((request, response) => response.end('ok'));
-server.listen(8000, '127.0.0.1');
 process.on('SIGTERM', () => server.close(() => { writeFileSync('stopped', ''); process.exit(0); }));
+// PREVIEW_HANGS keeps the stub alive without answering, so ci-smoke.sh is still waiting for it.
+if (process.env.PREVIEW_HANGS) setInterval(() => {}, 1000);
+else server.listen(8000, '127.0.0.1');
+// Written once the SIGTERM handler is in place, so a signal after it is always handled.
+writeFileSync('started', String(process.pid));
 `;
 
 function scratch() {
@@ -45,12 +48,10 @@ function run(dir, env = {}, { terminateAfterStart = false } = {}) {
       { env: { ...process.env, SMOKE_EXIT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     let stderr = '';
     child.stderr.on('data', chunk => { stderr += chunk; });
-    if (terminateAfterStart) {
-      const wait = setInterval(() => {
-        if (existsSync(join(dir, 'started'))) { clearInterval(wait); child.kill('SIGTERM'); }
-      }, 50);
-    }
-    child.on('close', code => resolve({ code, stderr }));
+    const wait = terminateAfterStart && setInterval(() => {
+      if (existsSync(join(dir, 'started'))) { clearInterval(wait); child.kill('SIGTERM'); }
+    }, 50);
+    child.on('close', code => { clearInterval(wait); resolve({ code, stderr }); });
   });
 }
 
@@ -67,35 +68,35 @@ async function withScratch(body) {
 test('runs the same command as npm run preview', () => {
   const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
   const script = readFileSync(new URL('scripts/ci-smoke.sh', root), 'utf8');
-  assert.match(script, new RegExp(`^${pkg.scripts.preview} > dist/preview\\.log 2>&1 &$`, 'm'));
+  assert.ok(script.split('\n').includes(`${pkg.scripts.preview} > dist/preview.log 2>&1 &`));
 });
 
-test('passes and stops the server when the smoke check passes', { skip }, () => withScratch(async dir => {
+test('passes and stops the server when the smoke check passes', { skip, timeout: 30000 }, () => withScratch(async dir => {
   const { code } = await run(dir);
   assert.equal(code, 0);
   assert.ok(existsSync(join(dir, 'stopped')));
 }));
 
-test('returns the smoke exit code and stops the server when it fails', { skip }, () => withScratch(async dir => {
+test('returns the smoke exit code and stops the server when it fails', { skip, timeout: 30000 }, () => withScratch(async dir => {
   const { code } = await run(dir, { SMOKE_EXIT: '3' });
   assert.equal(code, 3);
   assert.ok(existsSync(join(dir, 'stopped')));
 }));
 
-test('fails with the server log when the preview dies before answering', { skip }, () => withScratch(async dir => {
+test('fails with the server log when the preview dies before answering', { skip, timeout: 30000 }, () => withScratch(async dir => {
   const { code, stderr } = await run(dir, { PREVIEW_FAILS: '1' });
   assert.equal(code, 1);
   assert.match(stderr, /El servidor de preview no respondió en http:\/\/127\.0\.0\.1:8000\//);
   assert.match(stderr, /preview stub failed/);
 }));
 
-test('exits 130 and stops the server on SIGTERM', { skip }, () => withScratch(async dir => {
-  const { code } = await run(dir, { SMOKE_EXIT: '0' }, { terminateAfterStart: true });
+test('exits 130 and stops the server on SIGTERM', { skip, timeout: 30000 }, () => withScratch(async dir => {
+  const { code } = await run(dir, { PREVIEW_HANGS: '1' }, { terminateAfterStart: true });
   assert.equal(code, 130);
   assert.ok(existsSync(join(dir, 'stopped')));
 }));
 
-test('refuses a busy port 8000 without starting the preview', { skip }, () => withScratch(async dir => {
+test('refuses a busy port 8000 without starting the preview', { skip, timeout: 30000 }, () => withScratch(async dir => {
   const busy = createHttpServer((request, response) => response.end('busy'));
   await new Promise(resolve => busy.listen(8000, '127.0.0.1', resolve));
   try {

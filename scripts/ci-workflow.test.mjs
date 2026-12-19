@@ -43,8 +43,9 @@ test('pins every action to a full commit SHA', () => {
   for (const action of actions) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/, action);
 });
 
-test('cancels superseded pull request runs and gives every push its own run', () => {
+test('cancels superseded pull request runs and gives every push and manual run its own group', () => {
   const { group, 'cancel-in-progress': cancel } = workflow.concurrency;
-  assert.equal(group, "ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}");
+  assert.equal(group,
+    "ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}");
   assert.equal(cancel, true);
 });
