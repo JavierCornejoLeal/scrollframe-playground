@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { crc32, deflateSync } from 'node:zlib';
+
+// These tests open the fixture pages in the pinned Playwright Chromium.
+const script = fileURLToPath(new URL('./smoke.mjs', import.meta.url));
+const demos = ['html', 'react', 'next', 'angular', 'vue'];
+// An opaque red 1×1 PNG, so the poster visibly changes the screen.
+const chunk = (type, data) => {
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(data.length);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([size, body, crc]);
+};
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  chunk('IHDR', Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])),
+  chunk('IDAT', deflateSync(Buffer.from([0, 255, 0, 0]))), chunk('IEND', Buffer.alloc(0))]);
+
+// A page shaped like the demos: poster and canvas in a sticky stage inside a tall sequence.
+// The canvas only paints once a frame request succeeds, and its colour follows the scroll.
+function page({ poster = '/sequence/desktop/poster.webp', script = '', moves = true, style = '',
+  index = 'Math.round(scrollY / (document.documentElement.scrollHeight - innerHeight) * 9)' } = {}) {
+  return `<!doctype html><html><head><title>fixture</title><style>
+body{margin:0}.seq{height:400vh}.stage{position:sticky;top:0;height:100vh}
+.stage>*{position:absolute;inset:0;width:100%;height:100%}${style}</style></head><body>
+<div class="seq"><div class="stage"><img alt="poster" src="${poster}"><canvas width="64" height="36"></canvas></div></div>
+<script>
+const ctx = document.querySelector('canvas').getContext('2d');
+async function draw() {
+  const i = ${moves ? index : '0'};
+  const res = await fetch('/sequence/desktop/frame-' + String(i).padStart(4, '0') + '.webp');
+  if (!res.ok) return;
+  ctx.fillStyle = 'rgb(' + i * 25 + ',80,120)';
+  ctx.fillRect(0, 0, 64, 36);
+}
+addEventListener('scroll', draw);
+draw();
+${script}
+</script></body></html>`;
+}
+
+async function serve(t, pages) {
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname;
+    const demo = path.match(/^\/(\w+)\/$/)?.[1];
+    if (demo && pages[demo]) {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end(pages[demo]);
+    } else if (path === '/sequence/desktop/poster.webp' || /^\/sequence\/desktop\/frame-\d{4}\.webp$/.test(path)) {
+      res.writeHead(200, { 'content-type': 'image/png' });
+      res.end(png);
+    } else {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('not found');
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+function smoke(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [script, ...args], { env: { ...process.env, SMOKE_TIMEOUT_MS: '3000' } });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', chunk => stdout += chunk);
+    child.stderr.on('data', chunk => stderr += chunk);
+    child.once('error', reject);
+    child.once('close', status => resolve({ status, stdout, stderr }));
+  });
+}
+
+test('npm run smoke ejecuta el script con Playwright fijado en package.json y package-lock.json', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
+  const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url)));
+  assert.equal(pkg.scripts.smoke, 'node scripts/smoke.mjs');
+  assert.match(pkg.devDependencies.playwright, /^\d+\.\d+\.\d+$/);
+  assert.equal(lock.packages[''].devDependencies.playwright, pkg.devDependencies.playwright);
+  assert.equal(lock.packages['node_modules/playwright'].version, pkg.devDependencies.playwright);
+});
+
+test('smoke pasa cuando las cinco demos cargan, muestran el póster y avanzan al hacer scroll', async t => {
+  const url = await serve(t, Object.fromEntries(demos.map(demo => [demo, page()])));
+  const result = await smoke([url + '/']);
+  assert.equal(result.stderr, '');
+  assert.equal(result.stdout, demos.map(demo => `✓ ${demo} ${url}/${demo}/\n`).join('') +
+    'Las cinco demos pasan la comprobación de humo.\n');
+  assert.equal(result.status, 0);
+});
+
+test('smoke informa cada demo que falla y termina con error', async t => {
+  const url = await serve(t, {
+    html: page({ script: "setTimeout(() => { throw new Error('kaput'); });" }),
+    react: page({ script: "console.error('boom');" }),
+    next: page({ poster: '/sequence/desktop/missing.webp' }),
+    angular: page({ moves: false }),
+  });
+  const result = await smoke([url]);
+  const missing = 'Failed to load resource: the server responded with a status of 404 (Not Found)';
+  assert.equal(result.stdout, [
+    `✗ html ${url}/html/`,
+    '  - error en la página: kaput',
+    `✗ react ${url}/react/`,
+    '  - error en la consola: boom',
+    `✗ next ${url}/next/`,
+    `  - HTTP 404: ${url}/sequence/desktop/missing.webp`,
+    `  - error en la consola: ${missing}`,
+    '  - no muestra el póster cargado',
+    `✗ angular ${url}/angular/`,
+    '  - el canvas no cambia al hacer scroll',
+    `✗ vue ${url}/vue/`,
+    `  - HTTP 404: ${url}/vue/`,
+    `  - error en la consola: ${missing}`,
+    '  - la página no carga',
+    '',
+  ].join('\n'));
+  assert.equal(result.stderr, 'Fallan 5 de 5 demos: html, react, next, angular, vue.\n');
+  assert.equal(result.status, 1);
+});
+
+for (const args of [['http://127.0.0.1:1', 'extra'], ['ftp://127.0.0.1/'], ['no-es-una-url']]) {
+  test(`smoke rechaza los argumentos ${args.join(' ')} sin abrir el navegador`, async () => {
+    const result = await smoke(args);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, 'Uso: npm run smoke -- [URL]  (por defecto http://127.0.0.1:8000)\n');
+    assert.equal(result.status, 1);
+  });
+}
