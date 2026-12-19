@@ -209,6 +209,22 @@ test('smoke exige un póster sin tapar y una secuencia que sigue al scroll, aunq
   assert.equal(result.status, 1);
 });
 
+test('smoke espera a que el póster cargado llegue a la pantalla antes de dar la demo por fallida', async t => {
+  const url = await serve(t, {
+    // The poster is complete from the start, but an opaque layer covers it for a moment.
+    html: page({ script: "const cover = Object.assign(document.createElement('div'), { style: 'background:#000' }); " +
+      "document.querySelector('.stage').append(cover); setTimeout(() => cover.remove(), 800);" }),
+    // The canvas is briefly painted before any frame arrives, then cleared.
+    react: page({ script: "ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 64, 36); setTimeout(() => ctx.clearRect(0, 0, 64, 36), 800);" }),
+    ...Object.fromEntries(demos.slice(2).map(demo => [demo, page()])),
+  });
+  const result = await smoke([url]);
+  assert.equal(result.stderr, '');
+  assert.equal(result.stdout, demos.map(demo => `✓ ${demo} ${url}/${demo}/\n`).join('') +
+    'Las cinco demos pasan la comprobación de humo.\n');
+  assert.equal(result.status, 0);
+});
+
 for (const args of [['http://127.0.0.1:1', 'extra'], ['ftp://127.0.0.1/'], ['no-es-una-url']]) {
   test(`smoke rechaza los argumentos ${args.join(' ')} sin abrir el navegador`, async () => {
     const result = await smoke(args);
