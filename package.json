@@ -14,9 +14,11 @@
     "build": "node scripts/local.mjs build",
     "clean": "node scripts/local.mjs clean",
     "use-scrollframe": "node scripts/use-scrollframe.mjs",
-    "test": "node --test scripts/*.test.mjs demos/*/stage.test.mjs"
+    "test": "node --test scripts/*.test.mjs demos/*/stage.test.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
-    "@scrollframe/cli": "0.5.1"
+    "@scrollframe/cli": "0.5.1",
+    "playwright": "1.65.1"
   }
 }

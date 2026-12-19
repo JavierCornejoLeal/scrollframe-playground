@@ -36,7 +36,7 @@ en su lugar.
 ## Levantar todo
 
 ```sh
-npm ci --ignore-scripts          # instala la CLI de Scrollframe fijada en package-lock.json
+npm ci --ignore-scripts          # instala la CLI de Scrollframe y Playwright fijados en package-lock.json
 npm run frames                   # genera la secuencia en dist/sequence
 npm run setup                    # prepara las cinco demos y la portada con esa secuencia
 npm run dev                      # levanta la portada y los cinco servidores a la vez
@@ -92,6 +92,39 @@ cada demo sigue en la raíz de su puerto.
 > portada; con `npm run dev` recarga la propia demo, así que volvé a la portada con
 > <http://127.0.0.1:8000>.
 
+## Comprobar las demos en el navegador
+
+```sh
+npx playwright install chromium  # solo la primera vez: descarga el navegador de Playwright
+npm run preview                  # en otra terminal, con el sitio ya compilado
+npm run smoke                    # abre las cinco demos en Chromium y las comprueba
+```
+
+`npm run smoke` abre `/html/`, `/react/`, `/next/`, `/angular/` y `/vue/` en Chromium, con
+Playwright fijado en `package-lock.json`. Por defecto usa <http://127.0.0.1:8000>, la dirección de
+`npm run preview`; para otro sitio con las mismas subrutas, pasá su URL:
+
+```sh
+npm run smoke -- https://scrollframe-playground.example.com
+```
+
+| Comprobación | Falla si… |
+| --- | --- |
+| Carga | la página no responde, lanza un error, escribe un error en la consola o alguna petición falla o devuelve un error HTTP. |
+| Póster | el póster de `/sequence/` no se ve cargado antes de los frames (el comando retiene los frames hasta comprobarlo). |
+| Secuencia | el canvas no dibuja ningún frame, la página no se desplaza o la imagen del canvas no cambia al hacer scroll hasta la mitad de la secuencia. |
+
+Muestra una línea por demo (`✓` o `✗`, con los motivos debajo) y termina con código distinto de
+cero si falla alguna, también si la comprobación lanza un error inesperado. Cada paso espera hasta
+15 segundos; `SMOKE_TIMEOUT_MS` cambia ese límite.
+
+Las pruebas del propio comando abren Chromium sobre páginas de ejemplo, así que van aparte de
+`npm test`:
+
+```sh
+node --test scripts/smoke.spec.mjs
+```
+
 ## Otros comandos
 
 | Comando | Qué hace |
@@ -99,7 +132,9 @@ cada demo sigue en la raíz de su puerto.
 | `npm run dev:html`, `dev:react`, `dev:next`, `dev:angular`, `dev:vue` | Levanta una sola demo, sin la portada. |
 | `npm run build` | Compila las cuatro aplicaciones preparadas en sus subrutas (HTML no necesita compilación) y regenera `dist/site` con la portada, las cinco demos y una sola secuencia. |
 | `npm run preview` | Sirve `dist/site` en <http://127.0.0.1:8000> con un solo servidor. Requiere `npm run build`. |
-| `npm test` | Ejecuta las pruebas del playground. |
+| `npm run smoke [-- URL]` | Comprueba las cinco demos en Chromium contra `npm run preview` o la URL indicada. |
+| `npm test` | Ejecuta las pruebas del playground, sin navegador. |
+| `node --test scripts/smoke.spec.mjs` | Prueba `npm run smoke` en Chromium con páginas de ejemplo. Requiere `npx playwright install chromium`. |
 | `npm run clean` | Borra `dist/shared` para volver a ejecutar `setup`. No toca `dist/sequence`. |
 
 Para regenerar la secuencia, borrá `dist/sequence` y volvé a ejecutar `npm run frames`:
@@ -109,8 +144,13 @@ el comando nunca sobrescribe una secuencia existente.
 
 ```sh
 npm run use-scrollframe 0.6.0    # o una prerelease como 0.6.0-rc.1, o latest
-npm run dev
+npm run build                    # compila el sitio con la nueva versión
+npm run preview                  # en otra terminal
+npm run smoke                    # comprueba las cinco demos en el navegador
 ```
+
+Si `npm run smoke` falla, revisá la demo indicada con `npm run dev` y anotá el problema en
+[`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md).
 
 El comando consulta en npm la versión pedida de `@scrollframe/core` y del paquete de cada demo
 (`@scrollframe/react` o `@scrollframe/element`); con `latest` toma la última de cada paquete. Si

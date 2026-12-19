@@ -267,7 +267,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 
 ### 6. Comprobar que cada demo funciona
 
-- [ ] Añadir una comprobación de humo que abra las cinco demos en un navegador y verifique que cargan sin errores, muestran el póster y la secuencia avanza al hacer scroll. Ejecutarla al probar una release nueva.
+- [x] Añadir una comprobación de humo que abra las cinco demos en un navegador y verifique que cargan sin errores, muestran el póster y la secuencia avanza al hacer scroll. Ejecutarla al probar una release nueva. `npm run smoke` abre las cinco subrutas en Chromium con Playwright fijado en `package-lock.json`, contra `npm run preview` (http://127.0.0.1:8000) o una URL indicada. Falla con errores de página, consola o red, si el póster no se ve cargado dentro de la pantalla mientras retiene los frames, si la página no se desplaza o si el canvas no cambia al hacer scroll; un error inesperado de la comprobación también hace fallar la demo. Sus pruebas con Chromium van aparte de `npm test`: `node --test scripts/smoke.spec.mjs`. El README lo incluye en el flujo de `npm run use-scrollframe`; queda pendiente ejecutarlo en CI y en las previews de Vercel (sección 7).
 
 Las métricas de SEO, rendimiento y calidad visual quedan para la sección 8.
 
