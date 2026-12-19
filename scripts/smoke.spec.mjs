@@ -65,9 +65,10 @@ async function serve(t, pages) {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
-function smoke(args) {
+function smoke(args, signal) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [script, ...args], { env: { ...process.env, SMOKE_TIMEOUT_MS: '3000' } });
+    const child = spawn(process.execPath, [script, ...args], { env: { ...process.env, SMOKE_TIMEOUT_MS: '3000' },
+      signal });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', chunk => stdout += chunk);
@@ -122,6 +123,30 @@ test('smoke informa cada demo que falla y termina con error', async t => {
     '',
   ].join('\n'));
   assert.equal(result.stderr, 'Fallan 5 de 5 demos: html, react, next, angular, vue.\n');
+  assert.equal(result.status, 1);
+});
+
+test('smoke exige que el canvas se vea en pantalla al hacer scroll', async t => {
+  // The canvas draws every frame, but opacity:0 keeps it off the screen.
+  const url = await serve(t, { html: page({ style: '.stage>canvas{opacity:0}' }) });
+  const result = await smoke([url]);
+  assert.equal(result.stdout.split('\n').slice(0, 2).join('\n'),
+    `✗ html ${url}/html/\n  - el canvas no se ve en pantalla`);
+  assert.equal(result.status, 1);
+});
+
+test('smoke corta una demo que bloquea el navegador y sigue con las demás', { timeout: 60000 }, async t => {
+  // The scroll handler never returns, so the page stops answering the checks.
+  const url = await serve(t, { html: page({ script: "addEventListener('scroll', () => { for (;;); });" }),
+    ...Object.fromEntries(demos.slice(1).map(demo => [demo, page()])) });
+  const result = await smoke([url], t.signal);
+  assert.equal(result.stdout, [
+    `✗ html ${url}/html/`,
+    '  - error al comprobar la demo: el navegador no responde en 3000 ms',
+    ...demos.slice(1).map(demo => `✓ ${demo} ${url}/${demo}/`),
+    '',
+  ].join('\n'));
+  assert.equal(result.stderr, 'Fallan 1 de 5 demos: html.\n');
   assert.equal(result.status, 1);
 });
 

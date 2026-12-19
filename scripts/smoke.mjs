@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 // Opens the five demos of a site built with subpaths (npm run preview or a deployment) and checks
@@ -35,13 +36,25 @@ const drawn = pixels => pixels?.some((value, i) => i % 4 === 3 && value > 0);
 // Mean difference per channel, from 0 to 255. A different frame of the same scene changes it clearly.
 const distance = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length;
 
+// A stalled page never answers an evaluation, so every browser call gets a deadline in Node.
+async function within(promise) {
+  let timer;
+  const expired = new Promise((_, reject) => timer = setTimeout(
+    () => reject(new Error(`el navegador no responde en ${timeout} ms`)), timeout));
+  try {
+    return await Promise.race([promise, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Samples the canvas until it matches or the timeout expires.
 async function poll(page, matches) {
   const deadline = Date.now() + timeout;
   do {
-    const pixels = await page.evaluate(sample);
+    const pixels = await within(page.evaluate(sample));
     if (matches(pixels)) return pixels;
-    await page.waitForTimeout(100);
+    await delay(100);
   } while (Date.now() < deadline);
   return null;
 }
@@ -51,32 +64,34 @@ async function steady(page, matches) {
   const deadline = Date.now() + timeout;
   let last = null;
   do {
-    const pixels = await page.evaluate(sample);
+    const pixels = await within(page.evaluate(sample));
     if (matches(pixels) && last && distance(last, pixels) <= 1) return pixels;
     last = matches(pixels) ? pixels : null;
-    await page.waitForTimeout(500);
+    await delay(500);
   } while (Date.now() < deadline);
   return null;
 }
 
-// The poster must show on screen: hiding it has to change the pixels of its visible area.
-async function contributes(page, poster) {
-  const clip = await poster.evaluate(img => {
-    const box = img.getBoundingClientRect();
+// The poster or the canvas must show on screen: hiding it has to change the pixels of its visible area.
+async function contributes(page, element) {
+  if (!element) return false;
+  const clip = await within(element.evaluate(el => {
+    const box = el.getBoundingClientRect();
     const x = Math.max(0, box.left);
     const y = Math.max(0, box.top);
     return { x, y, width: Math.min(innerWidth, box.right) - x, height: Math.min(innerHeight, box.bottom) - y };
-  });
-  const shown = await page.screenshot({ clip });
-  const style = await poster.evaluate(img => {
-    const style = img.getAttribute('style');
-    img.style.visibility = 'hidden';
+  }));
+  if (clip.width <= 0 || clip.height <= 0) return false;
+  const shown = await within(page.screenshot({ clip, timeout }));
+  const style = await within(element.evaluate(el => {
+    const style = el.getAttribute('style');
+    el.style.visibility = 'hidden';
     return style;
-  });
+  }));
   try {
-    return !shown.equals(await page.screenshot({ clip }));
+    return !shown.equals(await within(page.screenshot({ clip, timeout })));
   } finally {
-    await poster.evaluate((img, style) => style === null ? img.removeAttribute('style') : img.setAttribute('style', style), style);
+    await within(element.evaluate((el, style) => style === null ? el.removeAttribute('style') : el.setAttribute('style', style), style));
   }
 }
 
@@ -94,7 +109,7 @@ async function inspect(page, url, release) {
       box.left < innerWidth && box.top < innerHeight &&
       img.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   }), null, { timeout }).catch(() => null);
-  if (!poster || drawn(await page.evaluate(sample)) || !await contributes(page, poster)) return 'no muestra el póster cargado';
+  if (!poster || drawn(await within(page.evaluate(sample))) || !await contributes(page, poster)) return 'no muestra el póster cargado';
 
   release();
   if (!await page.waitForLoadState('load', { timeout }).then(() => true, () => false)) return 'la página no carga';
@@ -104,22 +119,24 @@ async function inspect(page, url, release) {
   if (!start) return 'el canvas cambia sin hacer scroll';
 
   // Scroll to the middle of the tall element that holds the sticky canvas.
-  const [before, after] = await page.evaluate(async () => {
+  const [before, after] = await within(page.evaluate(async () => {
     const before = scrollY;
     let el = document.querySelector('canvas');
     while (el && el.offsetHeight <= innerHeight + 1) el = el.parentElement;
     if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY + (el.offsetHeight - innerHeight) / 2);
     await new Promise(requestAnimationFrame);
     return [before, scrollY];
-  });
+  }));
   if (after <= before) return 'la página no se desplaza al hacer scroll';
   if (!await poll(page, pixels => drawn(pixels) && distance(start, pixels) > 1)) return 'el canvas no cambia al hacer scroll';
+  // The frames must reach the screen, not only the canvas bitmap.
+  if (!await contributes(page, await within(page.$('canvas')))) return 'el canvas no se ve en pantalla';
 
   // Scrolling back must bring back the first frame and keep it: playback follows the scroll.
-  await page.evaluate(async y => {
+  await within(page.evaluate(async y => {
     scrollTo(0, y);
     await new Promise(requestAnimationFrame);
-  }, before);
+  }, before));
   if (!await steady(page, pixels => drawn(pixels) && distance(start, pixels) <= 1)) {
     return 'el canvas no vuelve al frame inicial al deshacer el scroll';
   }
@@ -154,7 +171,8 @@ async function check(context, demo) {
   } finally {
     release();
     done = true;
-    await page?.close().catch(() => {});
+    // A stuck page may not close either; the next demo opens its own page anyway.
+    await within(page?.close({ runBeforeUnload: false })).catch(() => {});
   }
   const list = [...issues.network, ...issues.page, ...issues.console, ...issues.checks];
   console.log(`${list.length ? '✗' : '✓'} ${demo} ${url}`);
