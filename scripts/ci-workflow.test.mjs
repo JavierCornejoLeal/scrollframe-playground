@@ -32,3 +32,7 @@ test('uses the stable npm versions pinned in the lockfiles', () => {
 test('reads repository contents only', () => {
   assert.match(workflow, /^permissions:\n\s+contents: read$/m);
 });
+
+test('cancels superseded pull request runs but verifies every push to main', () => {
+  assert.match(workflow, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
+});

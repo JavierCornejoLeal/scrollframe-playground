@@ -11,7 +11,8 @@ if curl -s -o /dev/null "$url"; then
   exit 1
 fi
 
-npm run preview > dist/preview.log 2>&1 &
+# Run serve.mjs directly so the EXIT trap signals the supervisor itself, which stops its server.
+node scripts/serve.mjs preview > dist/preview.log 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null; wait "$server" 2>/dev/null' EXIT
 trap 'exit 130' INT TERM
@@ -23,7 +24,7 @@ for _ in $(seq 60); do
   sleep 1
 done
 if [ -z "$ready" ]; then
-  echo "npm run preview no respondió en $url:" >&2
+  echo "El servidor de preview no respondió en $url:" >&2
   cat dist/preview.log >&2
   exit 1
 fi
