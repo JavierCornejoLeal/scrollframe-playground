@@ -233,3 +233,29 @@ for (const args of [['http://127.0.0.1:1', 'extra'], ['ftp://127.0.0.1/'], ['no-
     assert.equal(result.status, 1);
   });
 }
+
+test('poster evidence must finish within the original deadline', async t => {
+  const url = await serve(t, {
+    html: page({ script: `
+      ctx.fillRect(0,0,64,36);
+      setTimeout(() => {
+        ctx.clearRect(0,0,64,36);
+        const p = CanvasRenderingContext2D.prototype, read = p.getImageData;
+        p.getImageData = function (...args) {
+          p.getImageData = read;
+          const until = performance.now() + 1400;
+          while (performance.now() < until) {}
+          return read.apply(this,args);
+        };
+      }, 2400);` }),
+    react: page({ script: 'ctx.fillRect(0,0,64,36)' }),
+    next: page({ script: 'document.images[0].remove()' }),
+    angular: page({ style: '.stage>img{top:100vh}' }),
+    vue: page({ style: '.seq{opacity:0}' }),
+  });
+  const result = await smoke([url]);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, demos.map(d =>
+    `✗ ${d} ${url}/${d}/\n  - no muestra el póster cargado\n`).join(''));
+  assert.equal(result.stderr, 'Fallan 5 de 5 demos: html, react, next, angular, vue.\n');
+});

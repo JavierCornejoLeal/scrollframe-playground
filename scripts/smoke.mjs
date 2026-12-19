@@ -108,7 +108,10 @@ async function showsPoster(page) {
         box.left < innerWidth && box.top < innerHeight &&
         img.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     }), null, { timeout: Math.max(1, deadline - Date.now()) }).catch(() => null);
-    if (poster && !drawn(await within(page.evaluate(sample))) && await contributes(page, poster)) return true;
+    // Evidence only counts when the whole attempt finished before the deadline.
+    const shown = poster && !drawn(await within(page.evaluate(sample))) && await contributes(page, poster);
+    await poster?.dispose();
+    if (shown && Date.now() <= deadline) return true;
     await delay(100);
   } while (Date.now() < deadline);
   return false;
