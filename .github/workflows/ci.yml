@@ -10,11 +10,12 @@ permissions:
   contents: read
 
 # A new commit on a pull request cancels its previous run. Pushes and manual runs get their own
-# group keyed by event and commit, so a manual run never cancels a push run and no push to main
-# is cancelled or dropped from the queue.
+# group keyed by event and commit and are never cancelled, so a manual run never cancels a push
+# run, a second manual run on the same commit never stops a production deploy midway, and no push
+# to main is cancelled or dropped from the queue.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   demos:
@@ -80,8 +81,9 @@ jobs:
 
   # Uploads the site built and smoke-tested by demos to Vercel and smoke-tests the deployment.
   # Pull requests and manual runs outside main get a preview; main gets a staged production
-  # deployment that is promoted only if the smoke check passes. Pull requests from forks are
-  # skipped because they cannot read the VERCEL_TOKEN secret.
+  # deployment that is promoted only if the smoke check passes and the commit is still the head
+  # of main (the script checks the ref exactly, since expressions ignore case). Pull requests
+  # from forks are skipped because they cannot read the VERCEL_TOKEN secret.
   deploy:
     name: Deploy to Vercel and smoke-test the deployment
     needs: demos
@@ -99,6 +101,7 @@ jobs:
       group: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'vercel-production' || format('vercel-preview-{0}', github.ref) }}
       cancel-in-progress: false
     steps:
+      # Keeps the default credentials: the script reads the head of main with git ls-remote origin.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -130,9 +133,11 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Comment the preview links on the pull request
-        if: github.event_name == 'pull_request'
+      # Also after a failed deploy or smoke check, so the comment never keeps an older success.
+      - name: Comment the preview result on the pull request
+        if: always() && github.event_name == 'pull_request' && hashFiles('dist/vercel-preview.md') != ''
         run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body-file dist/vercel-preview.md
         env:
           GH_TOKEN: ${{ github.token }}

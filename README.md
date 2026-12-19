@@ -145,12 +145,20 @@ la URL del despliegue:
 
 - En cada pull request del repositorio (no de forks) y en las ejecuciones manuales fuera de `main`,
   crea una preview (entorno `preview`). En la PR deja un comentario, que se actualiza en cada
-  ejecución, con la URL y los enlaces a la portada y a las cinco demos.
+  ejecución, con el commit, la URL y los enlaces a la portada y a las cinco demos. Si el despliegue
+  o la comprobación fallan, el comentario lo dice para ese commit, así nunca queda un éxito viejo.
 - En cada push a `main` y en las ejecuciones manuales sobre `main`, crea un despliegue de producción
   sin asignarle el dominio, lo comprueba y solo si pasa lo promueve a
   <https://scrollframe-playground.vercel.app> (entorno `production`). Si la comprobación falla,
-  sigue publicada la versión anterior. Los despliegues de producción nunca corren en paralelo ni se
-  cancelan a mitad.
+  sigue publicada la versión anterior. El script solo publica producción si la ejecución es
+  exactamente de `refs/heads/main` (distingue mayúsculas) y si el commit sigue siendo la cabeza de
+  `main` (`git ls-remote origin refs/heads/main`) antes de desplegar y otra vez antes de promover:
+  si llegó un push más nuevo, termina sin error y deja que esa ejecución publique. Los despliegues
+  de producción nunca corren en paralelo ni se cancelan a mitad.
+
+El enlace del entorno ("View deployment") solo aparece cuando el despliegue pasó la comprobación
+(y, en producción, fue promovido). El token llega a la CLI de Vercel por el entorno, nunca en los
+argumentos, y `npm run smoke` corre sin él.
 
 Configuración única: el proyecto `scrollframe-playground` del equipo `javier-cornejo` ya existe y
 las variables `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID` del repositorio ya están cargadas. Falta el
@@ -159,7 +167,8 @@ cargalo como secreto del repositorio con `gh secret set VERCEL_TOKEN` (lo pide s
 Sin ese secreto el job `deploy` falla con un mensaje que explica cómo crearlo.
 
 Las actions están fijadas por SHA de commit. Un commit nuevo en una PR cancela la ejecución
-anterior de esa PR; cada push a `main` tiene su propia ejecución. `npm test` incluye
+anterior de esa PR; los pushes a `main` y las ejecuciones manuales tienen su propia ejecución y
+nunca se cancelan. `npm test` incluye
 `scripts/ci-workflow.test.mjs`, que lee el YAML, `scripts/ci-smoke.test.mjs`, que prueba
 `scripts/ci-smoke.sh` con servidores de prueba en el puerto 8000 (se saltan si está ocupado), y
 `scripts/vercel-deploy.test.mjs`, que prueba `scripts/vercel-deploy.sh` con una CLI de Vercel

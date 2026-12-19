@@ -45,11 +45,12 @@ test('pins every action to a full commit SHA', () => {
   for (const action of actions) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/, action);
 });
 
-test('cancels superseded pull request runs and gives every push and manual run its own group', () => {
+test('cancels superseded pull request runs only and gives every push and manual run its own group', () => {
   const { group, 'cancel-in-progress': cancel } = workflow.concurrency;
   assert.equal(group,
     "ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}");
-  assert.equal(cancel, true);
+  // Two manual runs on the same commit share a group: cancelling would stop a production deploy.
+  assert.equal(cancel, "${{ github.event_name == 'pull_request' }}");
 });
 
 const deploy = workflow.jobs.deploy;
@@ -88,7 +89,15 @@ test('deploys main to production and everything else to a preview environment', 
     VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}',
     VERCEL_ORG_ID: '${{ vars.VERCEL_ORG_ID }}',
     VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}',
+    COMMIT_SHA: '${{ github.event.pull_request.head.sha || github.sha }}',
   });
+});
+
+test('keeps the checkout credentials so the script can read the head of main', () => {
+  const checkout = deploy.steps.find(step => step.uses?.startsWith('actions/checkout@'));
+  assert.ok(checkout);
+  assert.notEqual(checkout.with?.['persist-credentials'], false);
+  assert.notEqual(String(checkout.with?.['persist-credentials']), 'false');
 });
 
 test('never runs or cancels two production deploys at once', () => {
@@ -108,9 +117,10 @@ test('smoke-tests the deployment in Chromium with the pinned dependencies', () =
   assert.ok(script.includes('npx --yes vercel@69.5.1'));
 });
 
-test('comments the preview links on same-repository pull requests', () => {
+test('comments the preview result on same-repository pull requests, also when it failed', () => {
   const comment = deploy.steps.find(step => step.run?.includes('gh pr comment'));
-  assert.equal(comment.if, "github.event_name == 'pull_request'");
+  assert.equal(comment.if,
+    "always() && github.event_name == 'pull_request' && hashFiles('dist/vercel-preview.md') != ''");
   assert.equal(comment.run.trim(), 'gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" ' +
     '--edit-last --create-if-none --body-file dist/vercel-preview.md');
   assert.deepEqual(comment.env, { GH_TOKEN: '${{ github.token }}', PR: '${{ github.event.pull_request.number }}' });
