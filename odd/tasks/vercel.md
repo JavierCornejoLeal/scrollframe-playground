@@ -12,6 +12,7 @@ S5. ROADMAP.md:266: "Comprobar las mismas rutas en una preview de Vercel."
 ## Tasks
 T1 [done] S1-S3 | Create the Vercel project (CLI, no Git connection), public previews, repository variables | parent inline | no repo change
 T2 [done] S2-S5 | Deploy job: preview per PR with smoke + links, production staged, smoke, promote | worker + parent | this commit
+T2b [in progress] S2-S5 | Fix verifier blockers and review advisories (L8) | worker | —
 T3 [pending] S2 | User creates VERCEL_TOKEN and sets it with gh; first preview run | user + parent | —
 
 ## Log
