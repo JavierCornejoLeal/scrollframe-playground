@@ -1,7 +1,7 @@
 // Behavior of scripts/ci-smoke.sh in a scratch copy: a stub scripts/serve.mjs stands in for the
 // preview server on port 8000 and a stub npm run smoke exits with SMOKE_EXIT. The tests need
 // port 8000 free and are skipped, with the reason, when it is busy.
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,10 +42,21 @@ function scratch() {
   return dir;
 }
 
+// Each run gets its own process group; after a test (also on timeout) the whole group is
+// killed, so a stuck script or stub never keeps port 8000 or the test file alive.
+let current;
+afterEach(() => {
+  if (current?.exitCode === null && current.signalCode === null) {
+    try { process.kill(-current.pid, 'SIGKILL'); } catch {}
+  }
+  current = undefined;
+});
+
 function run(dir, env = {}, { terminateAfterStart = false } = {}) {
   return new Promise(resolve => {
-    const child = spawn(join(dir, 'scripts/ci-smoke.sh'), [],
-      { env: { ...process.env, SMOKE_EXIT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = current = spawn(join(dir, 'scripts/ci-smoke.sh'), [], {
+      env: { ...process.env, SMOKE_EXIT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+    });
     let stderr = '';
     child.stderr.on('data', chunk => { stderr += chunk; });
     const wait = terminateAfterStart && setInterval(() => {
