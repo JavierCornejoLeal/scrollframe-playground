@@ -11,7 +11,7 @@ S5. ROADMAP.md:266: "Comprobar las mismas rutas en una preview de Vercel."
 
 ## Tasks
 T1 [done] S1-S3 | Create the Vercel project (CLI, no Git connection), public previews, repository variables | parent inline | no repo change
-T2 [in progress] S2-S5 | Deploy job: preview per PR with smoke + links, production staged, smoke, promote | worker | —
+T2 [done] S2-S5 | Deploy job: preview per PR with smoke + links, production staged, smoke, promote | worker + parent | this commit
 T3 [pending] S2 | User creates VERCEL_TOKEN and sets it with gh; first preview run | user + parent | —
 
 ## Log
@@ -28,3 +28,5 @@ L5. T2 design (parent decisions):
 - GitHub environments `preview` and `production` with the deployment URL so the PR shows "View deployment".
 - Production deploys never run in parallel nor are cancelled midway (job-level concurrency group `vercel-production`, cancel-in-progress false).
 - Prefer the deploy logic in a script (e.g. scripts/vercel-deploy.sh) whose behavior is tested without network through a stub `vercel` command (e.g. a VERCEL_BIN override used only by tests); structure checked in scripts/ci-workflow.test.mjs.
+L6. T2 implemented: scripts/vercel-deploy.sh preview|production (Build Output in .vercel/output, `deploy --prebuilt [--prod --skip-domain] --yes --token`, smoke, `promote <url> --yes --token` only after a passing smoke, url to $GITHUB_OUTPUT, PR comment body in dist/vercel-preview.md); job `deploy` in ci.yml; demos uploads artifact `site` (download-artifact v8.0.2 pinned by SHA). RED: 20/26 failing in vercel-deploy + ci-workflow tests; GREEN: 26/26; npm test 130 pass, 0 fail. Decisions beyond L5: the vercel@69.5.1 pin lives in the script default (VERCEL_BIN overrides it in tests); empty VERCEL_ORG_ID/VERCEL_PROJECT_ID also fail with a message; the PR comment uses `gh pr comment --edit-last --create-if-none` (no extra action) and is posted only after a passing smoke; preview job concurrency group `vercel-preview-<ref>`. Pending: T3 (token, first real run); .vercel/ is not in .gitignore (only matters when the script runs locally).
+L7. Parent review of T2: the CLI reads VERCEL_TOKEN from the environment (checked with a fake token on vercel@69.5.1), so `--token` was removed from deploy and promote to keep the token out of process arguments; tests now pin the exact arguments without it (RED 6 → GREEN). `.vercel/` added to .gitignore. npm test 130/130. Not yet run for real: waits for the VERCEL_TOKEN secret (T3).

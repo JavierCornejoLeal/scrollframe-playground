@@ -1,6 +1,7 @@
 // Structural check of the GitHub Actions workflow: on every pull request it installs, builds
 // and tests the five demos with the stable npm versions pinned in the lockfiles, then runs the
-// browser smoke check against npm run preview.
+// browser smoke check against npm run preview. Job deploy then uploads the same build to Vercel
+// with scripts/vercel-deploy.sh: a preview per pull request, production from main.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -38,7 +39,8 @@ test('reads repository contents only', () => {
 });
 
 test('pins every action to a full commit SHA', () => {
-  const actions = steps.filter(step => step.uses).map(step => step.uses);
+  const actions = Object.values(workflow.jobs).flatMap(job => job.steps)
+    .filter(step => step.uses).map(step => step.uses);
   assert.ok(actions.length > 0);
   for (const action of actions) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/, action);
 });
@@ -48,4 +50,68 @@ test('cancels superseded pull request runs and gives every push and manual run i
   assert.equal(group,
     "ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}");
   assert.equal(cancel, true);
+});
+
+const deploy = workflow.jobs.deploy;
+const production = "github.ref == 'refs/heads/main' && github.event_name != 'pull_request'";
+
+test('hands the smoke-tested site from demos to deploy as an artifact', () => {
+  const upload = steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@')
+    && step.with?.name === 'site');
+  assert.ok(upload > steps.findIndex(step => step.run === 'scripts/ci-smoke.sh'));
+  assert.equal(steps[upload].with.path, 'dist/site');
+  assert.equal(steps[upload].if, undefined);
+  const download = deploy.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
+  assert.deepEqual(download.with, { name: 'site', path: 'dist/site' });
+});
+
+test('deploys after demos and skips pull requests from forks', () => {
+  assert.equal(deploy.needs, 'demos');
+  assert.equal(deploy.if, "github.event_name != 'pull_request' || " +
+    'github.event.pull_request.head.repo.full_name == github.repository');
+});
+
+test('grants pull request comments to the deploy job only', () => {
+  assert.deepEqual(deploy.permissions, { contents: 'read', 'pull-requests': 'write' });
+  assert.equal(workflow.jobs.demos.permissions, undefined);
+});
+
+test('deploys main to production and everything else to a preview environment', () => {
+  assert.deepEqual(deploy.environment, {
+    name: `\${{ ${production} && 'production' || 'preview' }}`,
+    url: '${{ steps.deploy.outputs.url }}',
+  });
+  const step = deploy.steps.find(step => step.id === 'deploy');
+  assert.equal(step.run, 'scripts/vercel-deploy.sh "$MODE"');
+  assert.deepEqual(step.env, {
+    MODE: `\${{ ${production} && 'production' || 'preview' }}`,
+    VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}',
+    VERCEL_ORG_ID: '${{ vars.VERCEL_ORG_ID }}',
+    VERCEL_PROJECT_ID: '${{ vars.VERCEL_PROJECT_ID }}',
+  });
+});
+
+test('never runs or cancels two production deploys at once', () => {
+  assert.deepEqual(deploy.concurrency, {
+    group: `\${{ ${production} && 'vercel-production' || format('vercel-preview-{0}', github.ref) }}`,
+    'cancel-in-progress': false,
+  });
+});
+
+test('smoke-tests the deployment in Chromium with the pinned dependencies', () => {
+  const deployRuns = deploy.steps.filter(step => step.run).map(step => step.run.trim());
+  const order = ['npm ci --ignore-scripts', 'npx playwright install --with-deps chromium',
+    'scripts/vercel-deploy.sh "$MODE"'].map(command => deployRuns.indexOf(command));
+  assert.ok(order.every(index => index !== -1), deployRuns.join('\n'));
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  const script = readFileSync(new URL('vercel-deploy.sh', import.meta.url), 'utf8');
+  assert.ok(script.includes('npx --yes vercel@69.5.1'));
+});
+
+test('comments the preview links on same-repository pull requests', () => {
+  const comment = deploy.steps.find(step => step.run?.includes('gh pr comment'));
+  assert.equal(comment.if, "github.event_name == 'pull_request'");
+  assert.equal(comment.run.trim(), 'gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" ' +
+    '--edit-last --create-if-none --body-file dist/vercel-preview.md');
+  assert.deepEqual(comment.env, { GH_TOKEN: '${{ github.token }}', PR: '${{ github.event.pull_request.number }}' });
 });
