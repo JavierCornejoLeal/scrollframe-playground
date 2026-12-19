@@ -1,0 +1,17 @@
+# CI workflow (ROADMAP section 7, item 1)
+Branch: feat/ci-workflow from main efc5c0e.
+Scope: GitHub Actions only. Vercel items need the user's project and domain (later).
+
+## Specs
+S1. "Dale continua" (after #35/#37 merged) — continue with "Punto 7".
+S2. ROADMAP.md:276: "Configurar GitHub Actions en este repositorio para instalar, construir y probar las demos en cada PR, con las versiones estables de npm."
+S3. ROADMAP.md:270 (pending part): "queda pendiente ejecutarlo en CI y en las previews de Vercel (sección 7)." — CI runs `npm run smoke` against `npm run preview`.
+
+## Tasks
+T1 [done] S1–S3 | .github/workflows/ci.yml + scripts/ci-smoke.sh + structural test + docs | parent inline | this commit
+
+## Log
+L1. Sigue con lo ultimo de la ultima sesion
+L2. Dale continua (previous session, after merging PRs; Punto 7 accepted).
+L3. Risk: item 5 (CI). Workflow can only run on GitHub after a push, which is the user's decision; local check runs the same steps.
+L4. RED (missing workflow) → GREEN 4/4; npm test 102/102. Clean copy ran every workflow step locally (ffmpeg-static 6.0 via FFMPEG_PATH, cached Chromium): exit 0, fixtures passed, ci-smoke 5/5, server stopped afterwards; busy port 8000 → exit 1 without starting. npm 12 blocks install scripts by default, so CI uses Ubuntu's FFmpeg. Not yet run on GitHub (needs a push).

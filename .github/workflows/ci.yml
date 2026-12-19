@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demos:
+    name: Install, build and smoke-test the five demos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            demos/*/package-lock.json
+
+      - name: Use npm 12
+        run: npm install -g npm@12.2.0
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install the pinned CLI and Playwright
+        run: npm ci --ignore-scripts
+
+      - name: Playground tests
+        run: npm test
+
+      - name: Generate the sequence from media/sample.mp4
+        run: npm run frames
+
+      - name: Prepare the five demos
+        run: npm run setup
+
+      - name: Build the site with subpaths
+        run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke check fixtures
+        run: node --test scripts/smoke.spec.mjs
+
+      - name: Smoke check the five demos on npm run preview
+        run: scripts/ci-smoke.sh
+
+      - name: Keep the preview log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-log
+          path: dist/preview.log
+          if-no-files-found: ignore
