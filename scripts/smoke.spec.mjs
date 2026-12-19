@@ -150,6 +150,65 @@ test('smoke corta una demo que bloquea el navegador y sigue con las demás', { t
   assert.equal(result.status, 1);
 });
 
+test('smoke falla cuando una comprobación lanza una excepción inesperada', async t => {
+  // Breaks the canvas API the check uses to read pixels, after the page took its own context.
+  const url = await serve(t, { html: page({ script:
+    "HTMLCanvasElement.prototype.getContext = () => { throw new Error('sin contexto'); };" }) });
+  const result = await smoke([url]);
+  const lines = result.stdout.split('\n');
+  assert.equal(lines[0], `✗ html ${url}/html/`);
+  assert.match(lines[1], /^  - error al comprobar la demo: .*sin contexto/);
+  assert.equal(lines[2], `✗ react ${url}/react/`);
+  assert.equal(result.stderr, 'Fallan 5 de 5 demos: html, react, next, angular, vue.\n');
+  assert.equal(result.status, 1);
+});
+
+test('smoke exige que el póster se vea dentro de la pantalla y que la página se desplace', async t => {
+  const url = await serve(t, {
+    // Outside the viewport on the right, although it overlaps vertically.
+    html: page({ style: '.stage>img{left:200vw}' }),
+    // Hidden by a transparent ancestor.
+    react: page({ style: '.stage{opacity:0}' }),
+    // The canvas is drawn, but the page cannot scroll.
+    next: page({ moves: false, style: '.seq{height:100vh}body{overflow:hidden}' }),
+  });
+  const result = await smoke([url]);
+  assert.equal(result.stdout.split('\n').slice(0, 6).join('\n'), [
+    `✗ html ${url}/html/`,
+    '  - no muestra el póster cargado',
+    `✗ react ${url}/react/`,
+    '  - no muestra el póster cargado',
+    `✗ next ${url}/next/`,
+    '  - la página no se desplaza al hacer scroll',
+  ].join('\n'));
+  assert.equal(result.status, 1);
+});
+
+test('smoke exige un póster sin tapar y una secuencia que sigue al scroll, aunque haya frames en <img>', async t => {
+  const url = await serve(t, {
+    // An eager frame image delays the load event until the held frames are released.
+    html: page({ script: "document.body.append(Object.assign(new Image(), { src: '/sequence/desktop/frame-0005.webp' }));" }),
+    // An opaque canvas covers the poster completely.
+    react: page({ style: '.stage>canvas{background:#000}' }),
+    // Scrollable, but the canvas plays on its own once the frames arrive.
+    next: page({ moves: false, script: "fetch('/sequence/desktop/frame-0001.webp').then(() => { let n = 0; " +
+      "setInterval(() => { ctx.fillStyle = 'rgb(' + (n = (n + 7) % 250) + ',0,0)'; ctx.fillRect(0, 0, 64, 36); }, 50); });" }),
+    // Follows the furthest scroll, so it never returns to the first frame.
+    angular: page({ index: 'window.top_ = Math.max(window.top_ ?? 0, Math.round(scrollY / (document.documentElement.scrollHeight - innerHeight) * 9))' }),
+  });
+  const result = await smoke([url]);
+  assert.equal(result.stdout.split('\n').slice(0, 7).join('\n'), [
+    `✓ html ${url}/html/`,
+    `✗ react ${url}/react/`,
+    '  - no muestra el póster cargado',
+    `✗ next ${url}/next/`,
+    '  - el canvas cambia sin hacer scroll',
+    `✗ angular ${url}/angular/`,
+    '  - el canvas no vuelve al frame inicial al deshacer el scroll',
+  ].join('\n'));
+  assert.equal(result.status, 1);
+});
+
 for (const args of [['http://127.0.0.1:1', 'extra'], ['ftp://127.0.0.1/'], ['no-es-una-url']]) {
   test(`smoke rechaza los argumentos ${args.join(' ')} sin abrir el navegador`, async () => {
     const result = await smoke(args);
