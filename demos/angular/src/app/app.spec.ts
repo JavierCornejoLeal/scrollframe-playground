@@ -15,11 +15,12 @@ describe('App', () => {
     expect(app).toBeTruthy();
   });
 
-  it('should render the integration heading and the link back to the selector', async () => {
+  it('should render only the sequence', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toBe('Scrollframe · Angular');
-    expect(compiled.querySelector('a[href="/"]')?.textContent).toBe('Back to all integrations');
+    expect(compiled.children.length).toBe(1);
+    expect(compiled.firstElementChild?.localName).toBe('app-hero-sequence');
+    expect(compiled.textContent?.trim()).toBe('');
   });
 });

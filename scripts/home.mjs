@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const demos = ['html', 'react', 'next', 'angular', 'vue'];
@@ -17,7 +18,14 @@ function scrollframePackage(demo) {
 export function writeHome(output, { site = false } = {}) {
   const labels = Object.fromEntries(demos.map(demo => [demo, scrollframePackage(demo)]));
   const filled = new Set();
-  const html = readFileSync('home/index.html', 'utf8').replace(
+  let source = readFileSync('home/index.html', 'utf8');
+  // Never pick up the parent repository when building an exported copy.
+  const git = spawnSync('git', ['--git-dir=.git', 'rev-parse', '--verify', 'HEAD'], { encoding: 'utf8' });
+  const commit = git.stdout?.trim();
+  if (git.status === 0 && /^[0-9a-f]{40}$/.test(commit)) {
+    source = source.replace('<code>unavailable</code>', `<code>${commit}</code>`);
+  }
+  const html = source.replace(
     /(<span class="package" data-demo="(\w+)">)[^<]*(<\/span>)/g,
     (match, open, demo, close) => {
       if (!Object.hasOwn(labels, demo)) return match;

@@ -64,6 +64,7 @@ test('setup genera la portada con el paquete y la versión de cada demo', t => {
   const source = readFileSync(join(cwd, 'home/index.html'), 'utf8');
   const home = readFileSync(join(cwd, 'dist/shared/home/index.html'), 'utf8');
   assert.deepEqual(packageTexts(home), versions.map(([demo, pkg, version]) => [demo, `${pkg} ${version}`]));
+  assert.match(home, /Playground commit: <code>unavailable<\/code>/);
   assert.equal(withoutPackages(home), withoutPackages(source));
   const icons = readdirSync(join(cwd, 'home/icons')).sort();
   assert.deepEqual(icons, ['angular.svg', 'html5.svg', 'nextdotjs.svg', 'react.svg', 'vuedotjs.svg']);
@@ -72,6 +73,16 @@ test('setup genera la portada con el paquete y la versión de cada demo', t => {
   for (const icon of icons) {
     assert.deepEqual(readFileSync(join(cwd, 'dist/shared/home/icons', icon)), readFileSync(join(cwd, 'home/icons', icon)));
   }
+});
+
+test('setup muestra el commit del playground sin sustituir las versiones de Scrollframe', t => {
+  const { cwd, run, write } = fixture(t);
+  const commit = 'abcdef0123'.repeat(4);
+  write('bin/git', `#!/bin/sh\necho ${commit}\n`);
+  assert.deepEqual(run('setup'), ok);
+  const home = readFileSync(join(cwd, 'dist/shared/home/index.html'), 'utf8');
+  assert.ok(home.includes(`Playground commit: <code>${commit}</code>`));
+  assert.deepEqual(packageTexts(home), versions.map(([demo, pkg, version]) => [demo, `${pkg} ${version}`]));
 });
 
 test('setup falla sin .ready si una demo no declara su paquete de Scrollframe', t => {

@@ -1,5 +1,3 @@
-/* Minimal reset shared by every demo: white page, system font, full-width hero.
-   Style the text section through its class: the sequence components render their own <section>. */
 :root {
   color-scheme: light;
   background: #fff;
@@ -10,22 +8,4 @@
 
 body {
   margin: 0;
-}
-
-.page-text {
-  padding: 3rem 1.5rem 4rem;
-}
-
-h1 {
-  margin: 0 0 1rem;
-  font-size: 2rem;
-  line-height: 1.2;
-}
-
-p {
-  margin: 0 0 1rem;
-}
-
-a {
-  color: inherit;
 }

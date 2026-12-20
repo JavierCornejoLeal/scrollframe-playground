@@ -102,7 +102,7 @@ test(`stages the HTML demo and serves it over HTTP (${source})`, async (t) => {
   const urls = [...html.matchAll(/(?:href|src|srcset)="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(
     urls.filter((url) => !url.endsWith('.webp')),
-    ['/scroll-sequence.css', '/index.global.js', '/sequence/manifest.json', '/'],
+    ['/scroll-sequence.css', '/index.global.js', '/sequence/manifest.json'],
   );
   for (const url of urls) {
     const response = await fetch(base + url);

@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // The five demos must render the same page around the shared sequence, so they can be compared:
-// same alt text, the same English copy and a title and description naming each integration.
+// only the sequence, with shared alt text and integration-specific metadata.
 const ALT = 'A calm lake reflecting green mountains and clouds, with palm trees and a small house ' +
   'on the shore; the camera moves forward until it is framed by branches.';
 const DEMOS = {
@@ -34,13 +34,10 @@ for (const [demo, [name, pkg]] of Object.entries(DEMOS)) {
   test(`${demo} muestra el mismo contenido que las demás demos`, () => {
     const text = source(fileURLToPath(new URL(`../demos/${demo}`, import.meta.url)));
     const title = `Scrollframe · ${name}`;
-    assert.ok(text.split(title).length - 1 >= 2, `${demo}: título y H1 «${title}»`);
+    assert.ok(text.includes(title), `${demo}: título «${title}»`);
     assert.ok(text.includes(`Scrollframe scroll sequence in ${name}, rendered with ${pkg}.`), `${demo}: description`);
     assert.ok(text.includes(ALT), `${demo}: alt`);
-    assert.ok(text.includes(`This page renders the shared Scrollframe sequence with ${pkg}.`), `${demo}: frase`);
-    assert.ok(text.includes('Back to all integrations') && text.includes('href="/"'), `${demo}: enlace al selector`);
-    // The reset styles the text through this class: the sequence components render their own <section>.
-    assert.match(text, /class(Name)?="page-text"/, `${demo}: sección de texto con la clase page-text`);
+    assert.doesNotMatch(text, /page-text|Back to all integrations|This page renders|<(?:h[1-6]|p|a)\b/i, `${demo}: solo la secuencia`);
     assert.ok(!/\bsection\s*\{|>\s*section\s*\{/.test(text), `${demo}: estilos aplicados a todo <section>`);
     for (const value of FORBIDDEN) assert.ok(!text.includes(value), `${demo}: sobra «${value}»`);
   });

@@ -48,7 +48,8 @@ versión de Scrollframe que usa cada una.
 `npm run frames` tarda alrededor de un minuto y genera 235 frames por variante (mobile, tablet,
 desktop y large). `npm run setup` copia la secuencia una sola vez en `dist/shared`, instala cada
 demo y genera la portada en `dist/shared/home` a partir de `home/`, con las versiones de
-`demos/<demo>/package.json`.
+`demos/<demo>/package.json`. La portada muestra también el commit del playground al ejecutar
+`setup` o `build` (`unavailable` si no hay un checkout de Git).
 
 Con `npm run dev` en marcha, la portada y cada demo quedan en su puerto:
 
@@ -88,9 +89,9 @@ Vercel: la portada en `/` y cada demo en su subruta, compartiendo una sola secue
 exportación estática con `basePath`, sin cambiar las páginas. `npm run dev` no usa esas rutas:
 cada demo sigue en la raíz de su puerto.
 
-> El enlace «Back to all integrations» de cada demo apunta a `/`: con `npm run preview` vuelve a la
-> portada; con `npm run dev` recarga la propia demo, así que volvé a la portada con
-> <http://127.0.0.1:8000>.
+Las demos muestran solo la secuencia, sin texto ni enlaces. Si entraste desde la portada,
+usá **Atrás** en el navegador para cambiar de integración. En local también podés abrir
+<http://127.0.0.1:8000>.
 
 ## Comprobar las demos en el navegador
 

@@ -1,12 +1,26 @@
 # Scrollframe Playground — Plan de implementación
 
-**Objetivo:** banco de pruebas para probar cada release de Scrollframe en cinco frameworks, usando la herramienta como lo haría un desarrollador, y llevar el feedback directamente al repositorio de Scrollframe. Debe ser lo más sencillo posible de levantar en local y, más adelante, estar desplegado en Vercel.
+**Objetivo:** banco de pruebas para probar cada release de Scrollframe en cinco frameworks, usando la herramienta como lo haría un desarrollador, y llevar el feedback directamente al repositorio de Scrollframe. Debe ser lo más sencillo posible de levantar en local y estar desplegado en Vercel.
 
-**Prioridad:** primero, un banco de pruebas sencillo para probar en vivo cada actualización de Scrollframe, en local y desplegado. Optimizar Scrollframe no es tarea de este repositorio: lo que falla se anota en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md). Las métricas de SEO, rendimiento y calidad visual quedan para una fase posterior (sección 8).
+**Prioridad:** primero, un banco de pruebas sencillo para probar en vivo cada actualización de Scrollframe, en local y desplegado en Vercel. Optimizar Scrollframe no es tarea de este repositorio: lo que falla se anota en [`docs/scrollframe-feedback.md`](docs/scrollframe-feedback.md). Las métricas de SEO, rendimiento y calidad visual quedan para una fase posterior (sección 8).
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
-**Estado:** las cinco demos tienen manifiestos privados y lockfiles con Scrollframe 0.5.0 de npm. La secuencia de prueba sigue siendo local. La automatización de previews y el despliegue no están configurados.
+**Estado:** las cinco demos con Scrollframe 0.5.0 de npm están en [producción](https://scrollframe-playground.vercel.app/). Las PR internas generan previews. La preview por SHA y el detector de commits están probados en local, no publicados.
+
+## Registro de cambios e incidencias
+
+En cada tarea o actualización, revisá la lista de la sección correspondiente y agregá una entrada fechada si hubo avances, problemas o cambios de alcance, aunque no estuvieran previstos. Si algo queda abierto, indicá el próximo paso. Al resolverlo, agregá el resultado y la evidencia sin borrar el antecedente. Marcá cada tarea solo cuando se cumpla su criterio de cierre.
+
+| Fecha | Tema | Estado y evidencia | Próximo paso |
+| --- | --- | --- | --- |
+| 2026-12-20 | Portada y demos | Cambio de alcance: las versiones quedan en la portada, junto al commit del playground. Se retiraron el título visible, la frase y el enlace de vuelta de las cinco demos. En Chromium (390×844 y 1366×768), sin texto ni enlaces al inicio, mitad y final del scroll. | Comprobar la portada en el próximo despliegue. |
+| 2026-12-20 | Pruebas de las demos | Se corrigió la prueba HTML que aún esperaba el enlace. El smoke local ocupó el puerto 8000: las cinco pruebas omitidas pasaron después por separado. Build y smoke 5/5, Angular 2/2. | Ejecutar la suite y el smoke en serie si comparten el puerto. |
+| 2026-12-20 | Vercel | [Preview](https://github.com/JavierCornejoLeal/scrollframe-playground/actions/runs/50628287424) y [producción](https://github.com/JavierCornejoLeal/scrollframe-playground/actions/runs/50660387029) pasaron las pruebas de humo. Portada y cinco rutas: 12/12 respuestas HTTP 200 entre ambos entornos. | Confirmar que un despliegue fallido conserva la versión anterior. |
+| 2026-12-20 | Preview por SHA | En Docker, [Scrollframe 238f85c](https://github.com/JavierCornejoLeal/scrollframe/commit/238f85c3f82f879ba7ef27607f7256164ca2db8f) compiló con el playground `d435b4e`. Chromium: 5/5 demos, SHA en portada y 12 manifiestos y lockfiles intactos. | Validar el flujo manual en Actions y Vercel tras publicarlo. |
+| 2026-12-20 | Avisos duplicados del detector | Un reintento de una ejecución anterior podía repetir un aviso. Corregido en local: se usa la observación más reciente y se repite una vez la consulta si cambian los totales. `2fa935f`: 155/155 pruebas y 10 escenarios simulados. | Aclarar el mensaje si cambia el total y evitar modificar las respuestas de prueba con `shift()`. |
+| 2026-12-20 | Publicación del detector | La [PR #40](https://github.com/JavierCornejoLeal/scrollframe-playground/pull/40) se integró solo con el plan, sin el detector. | Revisar la base de las PR encadenadas antes de publicarlas. |
+| 2026-12-20 | Revisión de ambas ramas | Publicación en pausa: `review-risk` no emitió un veredicto. No es un fallo de las pruebas. | Retomar la revisión cuando haya una vía compatible con una evaluación defensiva. |
 
 ## Flujo de trabajo
 
@@ -25,7 +39,7 @@
 
 ## Experiencia y arquitectura propuestas
 
-Un único proyecto de Vercel serviría el selector y cinco aplicaciones compiladas por separado, sin iframes. El dominio deseado es `scrollframe.vercel.app`, sujeto a disponibilidad. La falta de ese nombre no impide usar subrutas en otro dominio.
+Un único proyecto de Vercel sirve el selector y las cinco aplicaciones compiladas por separado, sin iframes, en <https://scrollframe-playground.vercel.app>.
 
 | Ruta | Aplicación | Integración inicial |
 | --- | --- | --- |
@@ -247,7 +261,7 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 ### 3. Preparar demos comparables
 
 - [ ] Generar las integraciones con la CLI publicada y comprobar que las plantillas resultantes funcionan en cada aplicación.
-- [x] Igualar el contenido, la posición de la secuencia, la longitud de scroll y la configuración de calidad. Mantener el renderizado propio de cada framework. Las cinco páginas muestran el hero primero y, debajo, el mismo texto en inglés con un enlace al selector; comparten el mismo reset y toman la longitud de scroll del `manifest.json`. HTML, Angular y Vue incluyen el póster en su marcado inicial. `scripts/comparable-demos.test.mjs` lo comprueba.
+- [x] Igualar el contenido, la posición de la secuencia, la longitud de scroll y la configuración de calidad. Mantener el renderizado propio de cada framework. Las cinco páginas muestran únicamente la secuencia, sin texto ni enlaces; comparten el mismo reset y toman la longitud de scroll del `manifest.json`. HTML, Angular y Vue incluyen el póster en su marcado inicial. `scripts/comparable-demos.test.mjs` lo comprueba.
 - [x] Sustituir los textos de ejemplo por una descripción real de la escena. Dar a cada página un título y una descripción que identifiquen la integración.
 
 ### 4. Crear el selector
@@ -262,12 +276,13 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 ### 5. Validar las subrutas en un único build
 
 - [x] Configurar las rutas base de Vite, Angular y Next.js. Reunir los builds en `dist/`, con `index.html` en la raíz y `sequence/` compartido. `npm run build` compila con `--base`, `--base-href` y `basePath` (exportación estática de Next.js) y reúne `dist/site`, que `npm run preview` sirve en http://127.0.0.1:8000.
-- [x] Servir el resultado localmente y comprobar cada enlace, acceso directo y recarga. Verificar que scripts, estilos, manifiesto y frames responden sin errores ni cruces entre aplicaciones. Comprobado con `npm run preview` en el navegador: las cinco rutas abren directamente, se recargan y vuelven a la portada; cargan póster, canvas y los 235 frames desde `/sequence/`, sin peticiones a otras apps ni errores HTTP.
-- [ ] Comprobar las mismas rutas en una preview de Vercel. Si alguna integración requiere servidor, evaluar un despliegue separado con rewrite antes de recurrir a subdominios visibles. Preparado: el job `deploy` de CI ejecuta `npm run smoke` contra cada preview (sección 7). Pendiente: la primera ejecución real, que requiere el secreto `VERCEL_TOKEN`.
+- [x] Servir el resultado localmente y comprobar cada enlace, acceso directo y recarga. Verificar que scripts, estilos, manifiesto y frames responden sin errores ni cruces entre aplicaciones. Comprobado con `npm run preview` en el navegador: las cinco rutas abren directamente y se recargan; para volver al selector se usa el historial del navegador; cargan póster, canvas y los 235 frames desde `/sequence/`, sin peticiones a otras apps ni errores HTTP.
+- [x] Comprobar la portada y las cinco rutas en la [preview de Vercel de la PR #40](https://scrollframe-playground-7ogum9haf-javier-cornejo.vercel.app/). Las seis URL respondieron con HTTP 200 y las cinco demos pasaron la prueba de humo (sección 7).
+- [ ] Comprobar también en la preview la navegación por enlaces, la recarga y el aislamiento de recursos entre aplicaciones.
 
 ### 6. Comprobar que cada demo funciona
 
-- [x] Añadir una comprobación de humo que abra las cinco demos en un navegador y verifique que cargan sin errores, muestran el póster y la secuencia avanza al hacer scroll. Ejecutarla al probar una release nueva. `npm run smoke` abre las cinco subrutas en Chromium con Playwright fijado en `package-lock.json`, contra `npm run preview` (http://127.0.0.1:8000) o una URL indicada. Falla con errores de página, consola o red, si el póster no se ve cargado dentro de la pantalla mientras retiene los frames, si la página no se desplaza o si el canvas no cambia al hacer scroll; un error inesperado de la comprobación también hace fallar la demo. Sus pruebas con Chromium van aparte de `npm test`: `node --test scripts/smoke.spec.mjs`. El README lo incluye en el flujo de `npm run use-scrollframe`; CI lo ejecuta en cada PR con `scripts/ci-smoke.sh`; queda pendiente en las previews de Vercel (sección 7).
+- [x] Añadir una comprobación de humo que abra las cinco demos en un navegador y verifique que cargan sin errores, muestran el póster y la secuencia avanza al hacer scroll. Ejecutarla al probar una release nueva. `npm run smoke` abre las cinco subrutas en Chromium con Playwright fijado en `package-lock.json`, contra `npm run preview` (http://127.0.0.1:8000) o una URL indicada. Falla con errores de página, consola o red, si el póster no se ve cargado dentro de la pantalla mientras retiene los frames, si la página no se desplaza o si el canvas no cambia al hacer scroll; un error inesperado de la comprobación también hace fallar la demo. Sus pruebas con Chromium van aparte de `npm test`: `node --test scripts/smoke.spec.mjs`. El README lo incluye en el flujo de `npm run use-scrollframe`; CI lo ejecuta en cada PR con `scripts/ci-smoke.sh` y el job de despliegue lo ejecuta también contra Vercel (sección 7).
 
 Las métricas de SEO, rendimiento y calidad visual quedan para la sección 8.
 
@@ -275,9 +290,11 @@ Las métricas de SEO, rendimiento y calidad visual quedan para la sección 8.
 
 - [x] Configurar GitHub Actions en este repositorio para instalar, construir y probar las demos en cada PR, con las versiones estables de npm. `.github/workflows/ci.yml` (PR, push a `main` y manual): Node 24, npm 12 y FFmpeg de Ubuntu; `npm ci --ignore-scripts`, `npm test`, `frames`, `setup`, `build`, Chromium, `node --test scripts/smoke.spec.mjs` y `scripts/ci-smoke.sh`. Actions fijadas por SHA; cada push tiene su propia ejecución y en las PR se cancela la anterior. `scripts/ci-workflow.test.mjs` comprueba su estructura y `scripts/ci-smoke.test.mjs` el comportamiento de `scripts/ci-smoke.sh`.
 - [ ] Detectar periódicamente desde el playground nuevos commits en `main` de Scrollframe. Para cada nueva revisión detectada, resolver el SHA completo y probar sus paquetes en una preview identificada con ese SHA. Permitir repetirla manualmente sin bloquear Scrollframe.
-- [ ] Configurar el proyecto de Vercel, confirmar el dominio y generar una preview por pull request con enlaces a las cinco rutas. Hecho: proyecto `scrollframe-playground` (equipo `javier-cornejo`, sin conexión a Git, previews públicas), variables `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID` en el repositorio y job `deploy` en `.github/workflows/ci.yml`: en cada PR del repositorio sube el `dist/site` ya comprobado con `scripts/vercel-deploy.sh` (Build Output API, `vercel@69.5.1`), ejecuta `npm run smoke` contra la preview y comenta en la PR la URL y los enlaces a la portada y las cinco demos; las PR de forks se saltan. `scripts/vercel-deploy.test.mjs` prueba el script con una CLI simulada. Pendiente: el secreto `VERCEL_TOKEN` (`gh secret set VERCEL_TOKEN`), la primera preview real y confirmar el dominio <https://scrollframe-playground.vercel.app>.
-- [ ] Publicar producción desde `main`, solo con versiones estables de npm y tras superar la comprobación de humo. Verificar que un fallo conserva la última versión válida. Hecho: en cada push a `main` el job `deploy` crea un despliegue de producción sin dominio (`--prod --skip-domain`), ejecuta `npm run smoke` contra él y solo si pasa lo promueve con `vercel promote`; un fallo deja publicada la versión anterior (probado con la CLI simulada). Producción usa el entorno `production` y nunca corre en paralelo ni se cancela a mitad. Pendiente: la primera publicación real y comprobar en Vercel que un fallo conserva la versión anterior.
-- [ ] Mostrar en cada despliegue la versión o el commit de Scrollframe probado y el commit del playground.
+- [x] Configurar el proyecto de Vercel, confirmar el dominio y generar una preview por pull request con enlaces a las cinco rutas. Hecho: proyecto `scrollframe-playground` (equipo `javier-cornejo`, sin conexión a Git, previews públicas), variables `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID` en el repositorio y job `deploy` en `.github/workflows/ci.yml`: en cada PR del repositorio sube el `dist/site` ya comprobado con `scripts/vercel-deploy.sh` (Build Output API, `vercel@69.5.1`), ejecuta `npm run smoke` contra la preview y comenta en la PR la URL y los enlaces a la portada y las cinco demos; las PR de forks se saltan. `scripts/vercel-deploy.test.mjs` prueba el script con una CLI simulada. Verificado en la [PR #40](https://github.com/JavierCornejoLeal/scrollframe-playground/pull/40).
+- [x] Publicar producción desde `main`, solo con versiones estables de npm y tras superar la comprobación de humo. Hecho: en cada push a `main` el job `deploy` crea un despliegue de producción sin dominio (`--prod --skip-domain`), ejecuta `npm run smoke` contra él y solo si pasa lo promueve con `vercel promote`; un fallo deja publicada la versión anterior (probado con la CLI simulada). Producción usa el entorno `production` y nunca corre en paralelo ni se cancela a mitad. [Publicación desde main](https://github.com/JavierCornejoLeal/scrollframe-playground/actions/runs/50660387029).
+- [ ] Verificar en Vercel que un fallo antes de la promoción conserva la última versión válida. Hasta ahora solo se simuló con la CLI.
+- [x] Mostrar en la portada generada la versión de cada paquete de Scrollframe y el commit del playground. Validado en local.
+- [ ] Confirmar ambos identificadores en la portada de cada despliegue.
 
 ### 8. Más adelante: métricas y pruebas visuales
 
