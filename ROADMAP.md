@@ -225,6 +225,18 @@ Cada demo es un repositorio Git anidado en la rama `master`, sin commits y con c
 3. Retirar de `.gitignore` solo la carpeta de esa demo y comprobar con `git status` que no aparecen dependencias, salidas generadas ni repositorios anidados.
 4. Conservar el repositorio anidado original hasta que la demo migrada funcione desde un clon limpio. Después, retirarlo de forma explícita y nunca en la misma tarea que la migración.
 
+## Laboratorio local: un vídeo por prueba
+
+El [plan de trabajo](odd/tasks/video-catalog.md) pertenece al playground. La librería conserva las pruebas automatizadas del motor. El laboratorio complementa las demos normales; no cambia su portada ni su despliegue.
+
+1. **Material.** Conservar cada vídeo completo, sin concatenar escenas. Incluir una toma aérea larga en 4K, textura fina, agua en movimiento y un patrón independiente. Registrar autores, licencias y transformaciones en créditos.
+2. **Comparación.** Preparar 1080p, 1440p y 2160p a partir de la misma fuente, con el mismo encuadre y los mismos instantes. No ofrecer resoluciones superiores a la fuente.
+3. **Portada.** Mostrar versión, selección de vídeo y calidad y acceso a HTML, React, Next.js, Angular y Vue. Conservar la elección al volver con el navegador.
+4. **Prueba.** Mostrar solo la secuencia elegida, sin botón de vuelta, textos, gráficas ni controles adicionales que alarguen el scroll.
+5. **Verificación.** Comprobar dimensiones, primer y último fotograma, cambio de sentido y vuelta a la selección. Comparar a mano con el mismo dispositivo y navegador.
+
+Más adelante: una vista separada con gráficas comparativas, sin instrumentación en la página de prueba por defecto. La preview pública queda pendiente de la revisión y de la decisión de publicación.
+
 ## Tareas pendientes
 
 ### 1. Preparar el repositorio independiente
