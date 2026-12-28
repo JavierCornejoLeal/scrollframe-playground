@@ -51,9 +51,11 @@ function siteCommand() {
   return ['python3', '-m', 'http.server', '8000', '--bind', host, '--directory', site];
 }
 
+// The home page also links the three product pages, served at /examples/ on port 4192.
+const examples = ['npm', 'run', 'dev', '--prefix', 'examples'];
 // Check static entry points before starting servers.
 const commands = preview ? [siteCommand()]
-  : selected ? [command(selected)] : [homeCommand(), ...Object.keys(ports).map(command)];
+  : selected ? [command(selected)] : [homeCommand(), ...Object.keys(ports).map(command), examples];
 // A detached npm wrapper can exit before the server in its process group.
 const groups = new Set();
 let stopping = false;

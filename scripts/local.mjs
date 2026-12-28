@@ -17,6 +17,9 @@ const builds = {
   next: [[], { PLAYGROUND_BASE_PATH: '/next' }],
 };
 const stat = path => lstatSync(path, { throwIfNoEntry: false });
+// The frames of npm run media --prefix examples; its build needs them.
+const examplesMedia = () => ['house', 'beer', 'burger'].every(slug => stat(`examples/public/${slug}/manifest.json`));
+const examplesBuild = [process.execPath, ['examples/scripts/build.mjs']];
 
 function fail(message) {
   console.error(message);
@@ -48,6 +51,13 @@ switch (process.argv[2]) {
     run(process.execPath, ['scripts/prepare-demo.mjs', 'all', sequence]);
     writeFileSync(marker, '', { flag: 'wx' });
     for (const demo of frameworks) run('npm', ['ci', '--prefix', output + '/' + demo, '--ignore-scripts']);
+    // use-scrollframe only refreshes the demo packages and their shared sequence.
+    if (process.env.PLAYGROUND_DEMO_REFRESH !== '1') {
+      run('npm', ['ci', '--prefix', 'examples', '--ignore-scripts']);
+      if (examplesMedia()) run(...examplesBuild);
+      else console.log('Faltan los fotogramas de los ejemplos. '
+        + 'Para verlos en dev, ejecutá npm run media --prefix examples y npm run build --prefix examples.');
+    }
     try {
       writeHome(output + '/home');
     } catch (error) {
@@ -62,6 +72,11 @@ switch (process.argv[2]) {
     const { site, writeSite } = await import('./site.mjs');
     // Remove the previous site first, so a failed build never leaves one for preview.
     rmSync(site, { recursive: true, force: true });
+    if (!stat('examples/node_modules')) fail('Faltan las dependencias de los ejemplos. Ejecutá npm run clean y npm run setup.');
+    if (!examplesMedia()) {
+      fail('Faltan los fotogramas de los ejemplos en examples/public. Ejecutá npm run media --prefix examples.');
+    }
+    run(...examplesBuild);
     for (const demo of frameworks) {
       const [args, env] = builds[demo];
       run('npm', ['run', 'build', '--prefix', output + '/' + demo, ...args], env);
