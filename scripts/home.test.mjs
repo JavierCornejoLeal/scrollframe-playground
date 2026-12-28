@@ -24,17 +24,20 @@ test('la portada muestra primero los tres ejemplos y debajo, en #frameworks, las
   assert.match(source, /<html lang="en">/);
   assert.match(source, /<title>Scrollframe Playground<\/title>/);
   assert.match(source, /<p class="brand">Scrollframe Playground<\/p>/);
+  // The top of the page leads to the framework comparison and names both kinds of page.
+  assert.match(source, /<header>[^]*<a class="compare" href="#frameworks">Compare the five frameworks <span aria-hidden="true">↓<\/span><\/a>[^]*<\/header>/);
+  assert.ok(source.indexOf('<p class="eyebrow">Designed examples</p>') < source.indexOf('<section class="examples">'));
+  assert.match(source, /<section id="frameworks"[^>]*>\s*<p class="eyebrow">Framework demos<\/p>\s*<h2[^>]*>Test the latest Scrollframe release in five frameworks\.<\/h2>\s*<p class="lede">[^<]+<\/p>/);
   assert.equal(source.match(/<h1\b/g).length, 1);
   const section = examplesSection('http://127.0.0.1:4192/examples');
   assert.ok(source.includes(section));
   assert.ok(source.indexOf(section) < source.indexOf('<section id="frameworks"'));
-  assert.match(source, /<section id="frameworks"[^>]*>\s*<h2[^>]*>Test the latest Scrollframe release in five frameworks\.<\/h2>/);
   assert.ok(source.indexOf('<section id="frameworks"') < source.indexOf('<a class="card"'));
   const links = [...source.matchAll(/<a class="card" href="([^"]+)">\s*<img src="([^"]+)" alt="" width="\d+" height="\d+">\s*<span class="name">([^<]+)<\/span>\s*<span class="package" data-demo="(\w+)">(@scrollframe\/\w+) [^<]+<\/span>\s*<\/a>/g)]
     .map(([, href, icon, name, demo, pkg]) => [demo, name, href, icon, pkg]);
   assert.deepEqual(links, cards.map(([demo, name, port, icon, pkg]) =>
     [demo, name, `http://127.0.0.1:${port}/`, `icons/${icon}.svg`, pkg]));
-  assert.equal(source.match(/<a /g).length, 8);
+  assert.equal(source.match(/<a /g).length, 9);
   for (const [, , , icon] of cards) assert.ok(existsSync(new URL(`../home/icons/${icon}.svg`, import.meta.url)));
 });
 

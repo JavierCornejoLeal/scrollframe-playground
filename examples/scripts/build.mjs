@@ -125,6 +125,7 @@ const head=(title,description,image,path,extra)=>`<!doctype html>
 ${extra}
 </head>`;
 const js="if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!navigator.connection?.saveData)document.documentElement.classList.add('moving')";
+copyFileSync('../home/switcher.js','public/switcher.js');
 for(const [slug,p] of Object.entries(pages)){
  const file='public/'+slug+'/manifest.json';const raw={...JSON.parse(read(file)),baseUrl:ROOT+'/'+slug};write(file,JSON.stringify(raw));
  const stage=renderStageMarkup(parseManifest(raw),{alt:p.alt});
@@ -132,6 +133,7 @@ for(const [slug,p] of Object.entries(pages)){
  write('public/'+slug+'/index.html',head(p.title+' · Scrollframe example',names[slug]+' that follows your scroll, built from one short video with Scrollframe.',ROOT+'/'+slug+'/card.webp',ROOT+'/'+slug+'/',`<link rel="stylesheet" href="${ROOT}/scroll-sequence.css">
 <script>${js}</script>
 <script src="${ROOT}/index.global.js" defer></script>
+<script src="${ROOT}/switcher.js" data-framework="example" data-video="${slug}" defer></script>
 <style>${p.fonts}
 ${base}
 ${p.css}</style>`)+`

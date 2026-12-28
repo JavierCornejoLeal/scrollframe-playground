@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, linkSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { writeHome } from './home.mjs';
 
@@ -47,6 +47,21 @@ function stageProductMedia() {
     }
   }
 }
+// Navigation belongs to the playground, never to the standalone npm demos.
+function stageSwitcher() {
+  for (const name of ['html', ...frameworks]) {
+    const dir = output + '/' + name;
+    const entry = dir + '/' + (name === 'next' ? 'app/layout.tsx' : name === 'angular' ? 'src/index.html' : 'index.html');
+    if (!stat(entry)) continue;
+    const source = readFileSync(entry, 'utf8');
+    const script = `<script src="./switcher.js" data-framework="${name}" defer></script>`;
+    const marker = name === 'next' ? '</body>' : '</head>';
+    if (!source.includes(marker)) throw new Error('Falta ' + marker + ' en ' + entry);
+    copyFileSync('home/switcher.js', dir + (name === 'html' ? '' : '/public') + '/switcher.js');
+    writeFileSync(entry, source.replace(marker, script + marker));
+  }
+}
+
 const examplesBuild = [process.execPath, ['examples/scripts/build.mjs']];
 
 function fail(message) {
@@ -87,6 +102,7 @@ switch (process.argv[2]) {
         + 'Para verlos en dev, ejecutá npm run media --prefix examples y npm run build --prefix examples.');
     }
     try {
+      stageSwitcher();
       if (examplesMedia()) stageProductMedia();
       writeHome(output + '/home');
     } catch (error) {

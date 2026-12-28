@@ -14,10 +14,37 @@
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
     header, main { width: min(100% - 2rem, 72rem); margin-inline: auto; }
-    header { padding: 1.5rem 0 0; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.5rem;
+      padding: 1.5rem 0 0;
+    }
     .brand { margin: 0; font-weight: 600; }
+    .compare {
+      padding: 0.5rem 0.875rem;
+      border: 1px solid #e5e5e5;
+      border-radius: 999px;
+      color: inherit;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .compare:hover { border-color: #bbb; }
+    .compare:focus-visible { outline: 3px solid #1a73e8; outline-offset: 3px; }
+    .eyebrow {
+      margin: clamp(2rem, 6vw, 4rem) 0 0.75rem;
+      color: #555;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .frameworks .eyebrow { margin-top: 0; }
+    .lede { max-width: 40rem; margin: -0.75rem auto 2rem; color: #555; line-height: 1.5; }
     main ul { margin: 0; padding: 0; list-style: none; }
-    .examples { padding: clamp(2rem, 6vw, 4rem) 0; }
+    .examples { padding: 0 0 clamp(2rem, 6vw, 4rem); }
     h1 {
       max-width: 16ch;
       margin: 0 0 clamp(1.5rem, 4vw, 2.5rem);
@@ -108,8 +135,10 @@
 <body>
   <header>
     <p class="brand">Scrollframe Playground</p>
+    <a class="compare" href="#frameworks">Compare the five frameworks <span aria-hidden="true">↓</span></a>
   </header>
   <main>
+  <p class="eyebrow">Designed examples</p>
   <section class="examples">
     <h1>Show the product while people scroll.</h1>
     <ul>
@@ -119,7 +148,9 @@
     </ul>
   </section>
   <section id="frameworks" class="frameworks">
+    <p class="eyebrow">Framework demos</p>
     <h2>Test the latest Scrollframe release in five frameworks.</h2>
+    <p class="lede">The same component and videos in each one. Inside a demo, switch framework or video from the bar at the top.</p>
     <ul>
       <li>
         <a class="card" href="http://127.0.0.1:8080/">
