@@ -7,8 +7,8 @@ S2. «Actualizar y publicar si pasan las pruebas» — «Preparar una PR automá
 S3. «Autorizar que Actions cree PR en el repositorio» — «Cambiar el ajuste conjunto “crear y aprobar PR”. El flujo usará solo creación, nunca autoaprobación. Fusionará únicamente actualizaciones verificadas de Scrollframe y lanzará el despliegue.»
 
 ## Tasks
-T1 S1 | parent | in progress | integrate prior product and switcher commits with 0.9.0
-T2 S2 | worker | pending | stable npm release preparation and validation
+T1 S1 | parent | b26ce54 done | integrate prior product and switcher commits with 0.9.0
+T2 S2 | worker | in progress | stable npm release preparation and validation
 T3 S2 S3 | worker | pending | scheduled tested update workflow and deployment
 T4 S1 S2 S3 | parent | pending | verification, single PR and preview
 
@@ -22,3 +22,4 @@ L2. Sí, abrir una PR completa contra main (recomendado)
 L3. Actualizar y publicar si pasan las pruebas
 L4. Autorizar que Actions cree PR en el repositorio
 L5. Actions creation enabled; default permissions read unchanged. No native auto-merge or main protection. #49 merged, #45 closed.
+L6. Merge slice 6602edc..b26ce54: seven projects at 0.9.0. Independent and native reviews passed. Build, 20 combinations and desktop/mobile navigation passed on three engines. Production #49 now serves 0.9.0.
