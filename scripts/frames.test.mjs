@@ -58,12 +58,18 @@ function fixture(t) {
 
 const DONE = 'Secuencia generada en dist/sequence. Siguiente paso: npm run setup\n';
 
-test('package.json fija @scrollframe/cli 0.5.1 y define frames', () => {
+// No fixed version here: a release PR only moves package.json and package-lock.json.
+test('package.json fija una versión exacta de @scrollframe/cli, bloqueada igual, y define frames', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
   assert.equal(pkg.scripts.frames, 'node scripts/frames.mjs');
-  assert.equal(pkg.devDependencies['@scrollframe/cli'], '0.5.1');
+  const version = pkg.devDependencies['@scrollframe/cli'];
+  assert.match(version, /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
   const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url)));
-  assert.equal(lock.packages['node_modules/@scrollframe/cli'].version, '0.5.1');
+  assert.equal(lock.packages[''].devDependencies['@scrollframe/cli'], version);
+  const cli = lock.packages['node_modules/@scrollframe/cli'];
+  assert.equal(cli.version, version);
+  assert.equal(cli.resolved, `https://registry.npmjs.org/@scrollframe/cli/-/cli-${version}.tgz`);
+  assert.match(cli.integrity, /^sha512-/);
 });
 
 test('frames ejecuta la CLI sin terminal en una carpeta nueva y publica dist/sequence', t => {

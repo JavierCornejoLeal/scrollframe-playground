@@ -14,14 +14,13 @@ Scrollframe. Aquí se comprueba que la herramienta funciona en cada integración
 
 | Demo | Framework | Paquete de Scrollframe | Carpeta |
 | --- | --- | --- | --- |
-| HTML | HTML + JavaScript | `@scrollframe/element` 0.5.0 (Web Component) | `demos/html` |
-| React | React + Vite | `@scrollframe/react` 0.5.0 | `demos/react` |
-| Next.js | Next.js (App Router) | `@scrollframe/react` 0.5.0 | `demos/next` |
-| Angular | Angular | `@scrollframe/element` 0.5.0 (Web Component) | `demos/angular` |
-| Vue | Vue + Vite | `@scrollframe/element` 0.5.0 (Web Component) | `demos/vue` |
+| HTML | HTML + JavaScript | `@scrollframe/element` 0.6.0 (Web Component) | `demos/html` |
+| React | React + Vite | `@scrollframe/react` 0.6.0 | `demos/react` |
+| Next.js | Next.js (App Router) | `@scrollframe/react` 0.6.0 | `demos/next` |
+| Angular | Angular | `@scrollframe/element` 0.6.0 (Web Component) | `demos/angular` |
+| Vue | Vue + Vite | `@scrollframe/element` 0.6.0 (Web Component) | `demos/vue` |
 
-Las cinco páginas son iguales: la secuencia ocupa la pantalla y, debajo, aparece el nombre de la
-integración y el paquete usado. La secuencia se genera con `@scrollframe/cli` 0.5.1.
+Las cinco páginas muestran únicamente la secuencia generada con `@scrollframe/cli` 0.6.0.
 
 ## Requisitos
 
@@ -48,7 +47,8 @@ Abrí la portada en <http://127.0.0.1:8000>: enlaza las cinco demos y muestra el
 versión de Scrollframe que usa cada una.
 
 `npm run frames` tarda alrededor de un minuto y genera 235 frames por variante (mobile, tablet,
-desktop y large). `npm run setup` copia la secuencia una sola vez en `dist/shared`, instala cada
+desktop y large) y una variante ligera de cada una (`mobile-light`, ..., listadas en `lightSets` del
+manifest), que el reproductor usa solo con conexión lenta en Chrome y Android. `npm run setup` copia la secuencia una sola vez en `dist/shared`, instala cada
 demo y genera la portada en `dist/shared/home` a partir de `home/`, con las versiones de
 `demos/<demo>/package.json`.
 
@@ -213,7 +213,8 @@ alguna no existe, lo indica y no cambia nada. Después fija la versión exacta e
 `demos/<demo>/package.json`, actualiza su `package-lock.json` sin tocar el resto de dependencias
 y muestra el cambio de cada demo. Si existe `dist/sequence`, vuelve a preparar `dist/shared`
 (`clean` y `setup`) para que la portada muestre la nueva versión; si no, indica que antes hay que
-ejecutar `npm run frames` y `npm run setup`. No cambia `@scrollframe/cli`.
+ejecutar `npm run frames` y `npm run setup`. No cambia `@scrollframe/cli`: actualizala en la raíz
+con `npm install --ignore-scripts --save-exact -D @scrollframe/cli@0.6.0` (sustituí `0.6.0` por la versión publicada que quieras probar) y regenerá la secuencia.
 
 ## Feedback para Scrollframe
 

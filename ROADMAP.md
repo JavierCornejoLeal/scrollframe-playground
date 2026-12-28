@@ -6,7 +6,7 @@
 
 **Repositorio:** [`JavierCornejoLeal/scrollframe-playground`](https://github.com/JavierCornejoLeal/scrollframe-playground), público e independiente del repositorio de Scrollframe. El playground no modifica Scrollframe, no forma parte de su workspace y no bloquea sus versiones.
 
-**Estado:** las cinco demos con Scrollframe 0.5.0 de npm están en [producción](https://scrollframe-playground.vercel.app/). Las PR internas generan previews. La preview por SHA y el detector de commits están probados en local, no publicados.
+**Estado:** las cinco demos con Scrollframe 0.5.0 de npm están en [producción](https://scrollframe-playground.vercel.app/). La rama `feat/scrollframe-releases` las pasa, con la CLI, a 0.6.0; producción cambia al integrar su PR. Las PR internas generan previews. La preview por SHA y el detector de commits están probados en local, no publicados.
 
 ## Registro de cambios e incidencias
 
@@ -21,6 +21,7 @@ En cada tarea o actualización, revisá la lista de la sección correspondiente 
 | 2026-12-20 | Avisos duplicados del detector | Un reintento de una ejecución anterior podía repetir un aviso. Corregido en local: se usa la observación más reciente y se repite una vez la consulta si cambian los totales. `2fa935f`: 155/155 pruebas y 10 escenarios simulados. | Aclarar el mensaje si cambia el total y evitar modificar las respuestas de prueba con `shift()`. |
 | 2026-12-20 | Publicación del detector | La [PR #40](https://github.com/JavierCornejoLeal/scrollframe-playground/pull/40) se integró solo con el plan, sin el detector. | Revisar la base de las PR encadenadas antes de publicarlas. |
 | 2026-12-20 | Revisión de ambas ramas | Publicación en pausa: `review-risk` no emitió un veredicto. No es un fallo de las pruebas. | Retomar la revisión cuando haya una vía compatible con una evaluación defensiva. |
+| 2026-12-28 | Scrollframe 0.6.0 | Demos (`npm run use-scrollframe 0.6.0`) y CLI de la raíz fijadas en 0.6.0 con sus lockfiles. La CLI 0.6.0 añade carpetas `<set>-light` (`lightSets`); `prepare-demo` ahora las copia. | Compilar y pasar el smoke en Chromium antes de integrar. |
 
 ## Flujo de trabajo
 
@@ -57,7 +58,7 @@ PHP queda fuera de esta primera versión: `php/index.php` es un marcador de posi
 Usar Node 24 y npm 12 desde la raíz, con FFmpeg instalado. Un clon limpio funciona sin pasos extra: `npm run frames` usa el vídeo corto de ejemplo `media/sample.mp4` (4,3 MB, versionado) y, si existe, el vídeo completo `hero.mp4` de la raíz (unos 82 MB, fuera de Git).
 
 ```sh
-npm ci --ignore-scripts  # instala @scrollframe/cli 0.5.1, fijada en package-lock.json
+npm ci --ignore-scripts  # instala @scrollframe/cli 0.6.0, fijada en package-lock.json
 npm run frames   # genera la secuencia en dist/sequence (ignorada por Git)
 npm run setup    # prepara las cinco demos con dist/sequence
 npm run dev      # cinco demos y la portada en :8000; Ctrl+C para detener todo
