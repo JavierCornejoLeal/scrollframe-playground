@@ -24,8 +24,8 @@ export function writeSite() {
   writeHome(site, { site: true });
   for (const [demo, dir] of Object.entries(outputs)) {
     // Each build carries its own copy of the sequence; the site serves the shared one.
-    const skip = resolve(shared, dir, 'sequence');
-    cpSync(`${shared}/${dir}`, `${site}/${demo}`, { recursive: true, filter: from => resolve(from) !== skip });
+    const skip = new Set(['sequence', 'examples'].map(path => resolve(shared, dir, path)));
+    cpSync(`${shared}/${dir}`, `${site}/${demo}`, { recursive: true, filter: from => !skip.has(resolve(from)) });
   }
   writeFileSync(`${site}/html/index.html`, html.replace(htmlAssets, '$1="/html/$2"'));
   cpSync(`${shared}/sequence`, `${site}/sequence`, { recursive: true });

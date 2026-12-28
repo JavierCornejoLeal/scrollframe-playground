@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { lstatSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, linkSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { writeHome } from './home.mjs';
 
@@ -18,7 +18,35 @@ const builds = {
 };
 const stat = path => lstatSync(path, { throwIfNoEntry: false });
 // The frames of npm run media --prefix examples; its build needs them.
-const examplesMedia = () => ['house', 'beer', 'burger'].every(slug => stat(`examples/public/${slug}/manifest.json`));
+const products = ['house', 'beer', 'burger'];
+const examplesMedia = () => products.every(slug => stat(`examples/public/${slug}/manifest.json`)?.isFile());
+
+// Each dev server needs same-origin media. Link the generated copies, not the originals.
+function stageProductMedia() {
+  const targets = ['html', ...frameworks.map(name => name + '/public')];
+  for (const slug of products) {
+    const source = 'examples/public/' + slug;
+    const files = ['manifest.json'];
+    const variants = [];
+    for (const variant of readdirSync(source, { withFileTypes: true })) {
+      if (!variant.isDirectory() || !/^(mobile|tablet|desktop|large)(-light)?$/.test(variant.name)) continue;
+      variants.push(variant.name);
+      for (const file of readdirSync(source + '/' + variant.name, { withFileTypes: true })) {
+        if (file.isFile() && file.name.endsWith('.webp')) files.push(variant.name + '/' + file.name);
+      }
+    }
+    for (const target of targets) {
+      const dest = `${output}/${target}/examples/${slug}`;
+      mkdirSync(dest, { recursive: true });
+      for (const variant of variants) mkdirSync(dest + '/' + variant);
+      for (const file of files) {
+        const path = dest + '/' + file;
+        if (target === 'html') copyFileSync(source + '/' + file, path);
+        else linkSync(`${output}/html/examples/${slug}/${file}`, path);
+      }
+    }
+  }
+}
 const examplesBuild = [process.execPath, ['examples/scripts/build.mjs']];
 
 function fail(message) {
@@ -59,6 +87,7 @@ switch (process.argv[2]) {
         + 'Para verlos en dev, ejecutá npm run media --prefix examples y npm run build --prefix examples.');
     }
     try {
+      if (examplesMedia()) stageProductMedia();
       writeHome(output + '/home');
     } catch (error) {
       fail(error.message);

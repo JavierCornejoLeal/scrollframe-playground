@@ -65,6 +65,20 @@ test('setup instala HTML, prepara all, instala las cuatro aplicaciones y prepara
   assert.equal(readFileSync(join(cwd, 'examples/public/beer/index.html'), 'utf8'), 'beer');
 });
 
+test('setup sirve el vídeo de cada producto desde el origen de cada demo sin copiar las páginas', t => {
+  const { cwd, run, write } = fixture(t);
+  write('examples/public/beer/mobile-light/frame-0000.webp', 'light frame');
+  write('examples/public/beer/clip.mp4', 'private input');
+  assert.deepEqual(run('setup'), ok);
+  for (const dir of ['html', ...frameworks.map(demo => demo + '/public')]) {
+    const base = join(cwd, 'dist/shared', dir, 'examples');
+    for (const slug of slugs) assert.equal(readFileSync(join(base, slug, 'manifest.json'), 'utf8'), '{}');
+    assert.equal(readFileSync(join(base, 'beer/mobile-light/frame-0000.webp'), 'utf8'), 'light frame');
+    assert.equal(existsSync(join(base, 'beer/index.html')), false);
+    assert.equal(existsSync(join(base, 'beer/clip.mp4')), false);
+  }
+});
+
 test('setup sin los fotogramas de los ejemplos instala sus dependencias y explica cómo verlos', t => {
   const { cwd, run, calls } = fixture(t);
   rmSync(join(cwd, 'examples/public/burger/manifest.json'));
@@ -137,6 +151,7 @@ function built(t) {
   write('dist/shared/sequence/mobile/0000.webp', 'frame');
   for (const [demo, dir] of Object.entries(outputs)) {
     write(`dist/shared/${dir}/sequence/manifest.json`, 'copy');
+    write(`dist/shared/${dir}/examples/house/manifest.json`, 'dev only');
     if (demo === 'html') {
       write('dist/shared/html/index.html', htmlPage);
       write('dist/shared/html/index.global.js', 'js');
