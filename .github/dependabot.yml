@@ -1,0 +1,29 @@
+# Keep each direct package aligned across its consumers, without coupling CLI and runtime releases.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /demos/html
+      - /demos/react
+      - /demos/next
+      - /demos/angular
+      - /demos/vue
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: "@scrollframe/cli"
+        dependency-type: direct
+      - dependency-name: "@scrollframe/core"
+        dependency-type: direct
+      - dependency-name: "@scrollframe/element"
+        dependency-type: direct
+      - dependency-name: "@scrollframe/react"
+        dependency-type: direct
+    # Keeps the exact versions that npm run use-scrollframe writes.
+    versioning-strategy: increase
+    groups:
+      scrollframe:
+        group-by: dependency-name
+        patterns:
+          - "@scrollframe/*"

@@ -66,10 +66,49 @@ test('hands the smoke-tested site from demos to deploy as an artifact', () => {
   assert.deepEqual(download.with, { name: 'site', path: 'dist/site' });
 });
 
-test('deploys after demos and skips pull requests from forks', () => {
+test('deploys after demos and skips pull requests from forks and from Dependabot', () => {
   assert.equal(deploy.needs, 'demos');
   assert.equal(deploy.if, "github.event_name != 'pull_request' || " +
-    'github.event.pull_request.head.repo.full_name == github.repository');
+    '(github.event.pull_request.head.repo.full_name == github.repository && ' +
+    "github.event.pull_request.user.login != 'dependabot[bot]')");
+});
+
+// Evaluates the job condition for one event, with the subset of GitHub expressions it uses.
+function runsFor(condition, { event, author = 'JavierCornejoLeal', fork = false }) {
+  const context = {
+    'github.event_name': event,
+    'github.repository': 'JavierCornejoLeal/scrollframe-playground',
+    'github.event.pull_request.head.repo.full_name':
+      fork ? 'someone/scrollframe-playground' : 'JavierCornejoLeal/scrollframe-playground',
+    'github.event.pull_request.user.login': author,
+  };
+  const value = token => {
+    if (/^'[^']*'$/.test(token)) return token.slice(1, -1);
+    assert.ok(Object.hasOwn(context, token), `unknown context: ${token}`);
+    return context[token];
+  };
+  return condition.replace(/[()]/g, '').split(' || ').some(term =>
+    term.split(' && ').every(comparison => {
+      const [left, operator, right] = comparison.split(' ');
+      assert.ok(['==', '!='].includes(operator));
+      return (value(left) === value(right)) === (operator === '==');
+    }));
+}
+
+test('deploys pushes, manual runs and same-repository human pull requests as before', () => {
+  assert.equal(runsFor(deploy.if, { event: 'push' }), true);
+  assert.equal(runsFor(deploy.if, { event: 'workflow_dispatch' }), true);
+  assert.equal(runsFor(deploy.if, { event: 'pull_request' }), true);
+  assert.equal(runsFor(deploy.if, { event: 'pull_request', fork: true }), false);
+});
+
+test('builds and smoke-tests Dependabot pull requests without the Vercel secrets', () => {
+  assert.equal(runsFor(deploy.if, { event: 'pull_request', author: 'dependabot[bot]' }), false);
+  assert.equal(runsFor(deploy.if, { event: 'pull_request', author: 'dependabot[bot]', fork: true }), false);
+  // Only the deploy job reads VERCEL_TOKEN; the demos job runs for every pull request.
+  assert.equal(workflow.jobs.demos.if, undefined);
+  assert.ok(!JSON.stringify(workflow.jobs.demos).includes('secrets.'));
+  assert.deepEqual(Object.keys(workflow.jobs).sort(), ['demos', 'deploy']);
 });
 
 test('grants pull request comments to the deploy job only', () => {
