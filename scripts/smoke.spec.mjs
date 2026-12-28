@@ -9,6 +9,8 @@ import { crc32, deflateSync } from 'node:zlib';
 // These tests open the fixture pages in the pinned Playwright Chromium.
 const script = fileURLToPath(new URL('./smoke.mjs', import.meta.url));
 const demos = ['html', 'react', 'next', 'angular', 'vue'];
+const examples = ['house', 'beer', 'burger'].map(slug => `examples/${slug}`);
+const pages = [...demos, ...examples];
 // An opaque red 1×1 PNG, so the poster visibly changes the screen.
 const chunk = (type, data) => {
   const body = Buffer.concat([Buffer.from(type), data]);
@@ -45,10 +47,12 @@ ${script}
 </script></body></html>`;
 }
 
-async function serve(t, pages) {
+// The three examples pass unless a test gives its own page, or undefined for a 404.
+async function serve(t, given) {
+  const pages = { ...Object.fromEntries(examples.map(example => [example, page()])), ...given };
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname;
-    const demo = path.match(/^\/(\w+)\/$/)?.[1];
+    const demo = path.match(/^\/(\w+(?:\/\w+)?)\/$/)?.[1];
     if (demo && pages[demo]) {
       res.writeHead(200, { 'content-type': 'text/html' });
       res.end(pages[demo]);
@@ -91,9 +95,29 @@ test('smoke pasa cuando las cinco demos cargan, muestran el póster y avanzan al
   const url = await serve(t, Object.fromEntries(demos.map(demo => [demo, page()])));
   const result = await smoke([url + '/']);
   assert.equal(result.stderr, '');
-  assert.equal(result.stdout, demos.map(demo => `✓ ${demo} ${url}/${demo}/\n`).join('') +
-    'Las cinco demos pasan la comprobación de humo.\n');
+  assert.equal(result.stdout, pages.map(name => `✓ ${name} ${url}/${name}/\n`).join('') +
+    'Las cinco demos y los tres ejemplos pasan la comprobación de humo.\n');
   assert.equal(result.status, 0);
+});
+
+test('smoke comprueba los tres ejemplos en /examples/ después de las cinco demos', async t => {
+  const url = await serve(t, { ...Object.fromEntries(demos.map(demo => [demo, page()])),
+    'examples/beer': page({ moves: false }), 'examples/burger': undefined });
+  const result = await smoke([url]);
+  const missing = 'Failed to load resource: the server responded with a status of 404 (Not Found)';
+  assert.equal(result.stdout, [
+    ...demos.map(demo => `✓ ${demo} ${url}/${demo}/`),
+    `✓ examples/house ${url}/examples/house/`,
+    `✗ examples/beer ${url}/examples/beer/`,
+    '  - el canvas no cambia al hacer scroll',
+    `✗ examples/burger ${url}/examples/burger/`,
+    `  - HTTP 404: ${url}/examples/burger/`,
+    `  - error en la consola: ${missing}`,
+    '  - la página no carga',
+    '',
+  ].join('\n'));
+  assert.equal(result.stderr, 'Fallan 2 de 8 páginas: examples/beer, examples/burger.\n');
+  assert.equal(result.status, 1);
 });
 
 test('smoke informa cada demo que falla y termina con error', async t => {
@@ -120,9 +144,10 @@ test('smoke informa cada demo que falla y termina con error', async t => {
     `  - HTTP 404: ${url}/vue/`,
     `  - error en la consola: ${missing}`,
     '  - la página no carga',
+    ...examples.map(example => `✓ ${example} ${url}/${example}/`),
     '',
   ].join('\n'));
-  assert.equal(result.stderr, 'Fallan 5 de 5 demos: html, react, next, angular, vue.\n');
+  assert.equal(result.stderr, 'Fallan 5 de 8 páginas: html, react, next, angular, vue.\n');
   assert.equal(result.status, 1);
 });
 
@@ -143,10 +168,10 @@ test('smoke corta una demo que bloquea el navegador y sigue con las demás', { t
   assert.equal(result.stdout, [
     `✗ html ${url}/html/`,
     '  - error al comprobar la demo: el navegador no responde en 3000 ms',
-    ...demos.slice(1).map(demo => `✓ ${demo} ${url}/${demo}/`),
+    ...pages.slice(1).map(name => `✓ ${name} ${url}/${name}/`),
     '',
   ].join('\n'));
-  assert.equal(result.stderr, 'Fallan 1 de 5 demos: html.\n');
+  assert.equal(result.stderr, 'Fallan 1 de 8 páginas: html.\n');
   assert.equal(result.status, 1);
 });
 
@@ -159,7 +184,7 @@ test('smoke falla cuando una comprobación lanza una excepción inesperada', asy
   assert.equal(lines[0], `✗ html ${url}/html/`);
   assert.match(lines[1], /^  - error al comprobar la demo: .*sin contexto/);
   assert.equal(lines[2], `✗ react ${url}/react/`);
-  assert.equal(result.stderr, 'Fallan 5 de 5 demos: html, react, next, angular, vue.\n');
+  assert.equal(result.stderr, 'Fallan 5 de 8 páginas: html, react, next, angular, vue.\n');
   assert.equal(result.status, 1);
 });
 
@@ -220,8 +245,8 @@ test('smoke espera a que el póster cargado llegue a la pantalla antes de dar la
   });
   const result = await smoke([url]);
   assert.equal(result.stderr, '');
-  assert.equal(result.stdout, demos.map(demo => `✓ ${demo} ${url}/${demo}/\n`).join('') +
-    'Las cinco demos pasan la comprobación de humo.\n');
+  assert.equal(result.stdout, pages.map(name => `✓ ${name} ${url}/${name}/\n`).join('') +
+    'Las cinco demos y los tres ejemplos pasan la comprobación de humo.\n');
   assert.equal(result.status, 0);
 });
 
@@ -256,6 +281,7 @@ test('poster evidence must finish within the original deadline', async t => {
   const result = await smoke([url]);
   assert.equal(result.status, 1);
   assert.equal(result.stdout, demos.map(d =>
-    `✗ ${d} ${url}/${d}/\n  - no muestra el póster cargado\n`).join(''));
-  assert.equal(result.stderr, 'Fallan 5 de 5 demos: html, react, next, angular, vue.\n');
+    `✗ ${d} ${url}/${d}/\n  - no muestra el póster cargado\n`).join('') +
+    examples.map(example => `✓ ${example} ${url}/${example}/\n`).join(''));
+  assert.equal(result.stderr, 'Fallan 5 de 8 páginas: html, react, next, angular, vue.\n');
 });

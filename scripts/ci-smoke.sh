@@ -1,7 +1,9 @@
 #!/bin/sh
-# Serve dist/site with npm run preview, wait until it answers, run npm run smoke against it and
-# stop the server. Used by CI; locally it is the same as running preview and smoke in two
-# terminals. The server log is kept in dist/preview.log.
+# Serve dist/site with npm run preview, wait until it answers, run npm run smoke and the example
+# pages check (examples/test/pages.mjs, in Chromium, Firefox and WebKit) against it and stop the
+# server. Both checks always run; the script fails with the first failing exit code. Used by CI;
+# locally it is the same as running preview and both checks in two terminals. The server log is
+# kept in dist/preview.log.
 set -u
 cd "$(dirname "$0")/.."
 
@@ -30,3 +32,8 @@ if [ -z "$ready" ]; then
 fi
 
 npm run smoke
+smoke=$?
+npm --prefix examples test -- "${url%/}"
+pages=$?
+if [ "$smoke" -ne 0 ]; then exit "$smoke"; fi
+exit "$pages"

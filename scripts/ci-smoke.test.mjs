@@ -1,6 +1,7 @@
 // Behavior of scripts/ci-smoke.sh in a scratch copy: a stub scripts/serve.mjs stands in for the
-// preview server on port 8000 and a stub npm run smoke exits with SMOKE_EXIT. The tests need
-// port 8000 free and are skipped, with the reason, when it is busy.
+// preview server on port 8000, a stub npm run smoke exits with SMOKE_EXIT and a stub
+// npm --prefix examples test records its arguments in pages-args and exits with PAGES_EXIT. The
+// tests need port 8000 free and are skipped, with the reason, when it is busy.
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -39,6 +40,9 @@ function scratch() {
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
     scripts: { smoke: 'node -e "process.exit(Number(process.env.SMOKE_EXIT))"' },
   }));
+  mkdirSync(join(dir, 'examples'));
+  writeFileSync(join(dir, 'examples/package.json'), JSON.stringify({ scripts: { test:
+    'node -e "require(\'fs\').writeFileSync(\'../pages-args\', process.argv.slice(1).join(\' \')); process.exit(Number(process.env.PAGES_EXIT))" --' } }));
   return dir;
 }
 
@@ -55,7 +59,7 @@ afterEach(() => {
 function run(dir, env = {}, { terminateAfterStart = false } = {}) {
   return new Promise(resolve => {
     const child = current = spawn(join(dir, 'scripts/ci-smoke.sh'), [], {
-      env: { ...process.env, SMOKE_EXIT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+      env: { ...process.env, SMOKE_EXIT: '0', PAGES_EXIT: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
     });
     let stderr = '';
     child.stderr.on('data', chunk => { stderr += chunk; });
@@ -82,15 +86,23 @@ test('runs the same command as npm run preview', () => {
   assert.ok(script.split('\n').includes(`${pkg.scripts.preview} > dist/preview.log 2>&1 &`));
 });
 
-test('passes and stops the server when the smoke check passes', { skip, timeout: 30000 }, () => withScratch(async dir => {
+test('passes and stops the server when the smoke check and the example pages pass', { skip, timeout: 30000 }, () => withScratch(async dir => {
   const { code } = await run(dir);
   assert.equal(code, 0);
+  assert.equal(readFileSync(join(dir, 'pages-args'), 'utf8'), 'http://127.0.0.1:8000');
   assert.ok(existsSync(join(dir, 'stopped')));
 }));
 
-test('returns the smoke exit code and stops the server when it fails', { skip, timeout: 30000 }, () => withScratch(async dir => {
-  const { code } = await run(dir, { SMOKE_EXIT: '3' });
+test('returns the smoke exit code and stops the server when it fails, after checking the example pages', { skip, timeout: 30000 }, () => withScratch(async dir => {
+  const { code } = await run(dir, { SMOKE_EXIT: '3', PAGES_EXIT: '4' });
   assert.equal(code, 3);
+  assert.ok(existsSync(join(dir, 'pages-args')));
+  assert.ok(existsSync(join(dir, 'stopped')));
+}));
+
+test('returns the example pages exit code and stops the server when only they fail', { skip, timeout: 30000 }, () => withScratch(async dir => {
+  const { code } = await run(dir, { PAGES_EXIT: '4' });
+  assert.equal(code, 4);
   assert.ok(existsSync(join(dir, 'stopped')));
 }));
 

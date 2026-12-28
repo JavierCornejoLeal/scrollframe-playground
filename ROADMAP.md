@@ -24,6 +24,13 @@ En cada tarea o actualización, revisá la lista de la sección correspondiente 
 | 2026-12-28 | Scrollframe 0.6.0 | Demos (`npm run use-scrollframe 0.6.0`) y CLI de la raíz fijadas en 0.6.0 con sus lockfiles. La CLI 0.6.0 añade carpetas `<set>-light` (`lightSets`); `prepare-demo` ahora las copia. | Build y smoke 5/5, 13/13 pruebas de Chromium, 944 recursos ligeros verificados y 5/5 demos con descargas ligeras al simular 2G. Verificación independiente bloqueada por `allowScripts` local. |
 | 2026-12-28 | Releases con Dependabot | `.github/dependabot.yml` revisa npm en días hábiles y agrupa por nombre de dependencia las actualizaciones directas de `@scrollframe/*` de la raíz y las cinco demos, con versión exacta y lockfiles. El job `deploy` se salta las PR de `dependabot[bot]` (sin acceso a `VERCEL_TOKEN`); `demos` las compila y comprueba. `scripts/dependabot.test.mjs` y `scripts/ci-workflow.test.mjs` cubren la estructura. | Confirmar en GitHub la primera PR de Dependabot: una PR por paquete en los directorios que lo usan y CI en verde. |
 
+| 2026-12-28 | Traspaso de ejemplos | Importación desde `e32d1ca`, sin medios en Git. Pruebas independientes de los ejemplos en Chromium, Firefox y WebKit. Corregidos el selector de vídeo inválido y la aceptación de cachés incompletas. | Comprobado en local; ver la entrada del sitio integrado. |
+| 2026-12-28 | Límite de Vercel | Hobby: [100 MB para archivos fuente por CLI](https://vercel.com/docs/limits#static-file-uploads). La secuencia compartida ocupa 94 MB y aun sin variantes grandes los ejemplos superan 129 MB. | Por decisión del dueño, mantener la calidad y confirmar más adelante cómo se aplica a `--prebuilt`. |
+
+| 2026-12-28 | Sitio integrado local | `dist/site`: 271.958.702 bytes, 5.613 archivos, sin MP4; ejemplos: 176.639.936 bytes. Navegación con teclado y táctil simulada, retorno a `#frameworks`, Chromium, Firefox, WebKit y movimiento reducido correctos. Un frame móvil ausente impide el build y elimina la preview obsoleta. | Pendientes Vercel y móvil físico. |
+
+| 2026-12-28 | CI y actualizaciones | Caché de ejemplos a calidad completa por script y lockfile. Dependabot incluye `examples/`. `use-scrollframe` llegó a reinstalar los ejemplos y emitir otro aviso; `b8d3cac` restaura la salida y las llamadas a npm anteriores. 158/158 pruebas, 14/14 de smoke y 8/8 rutas locales. | Validar duración de la primera ejecución en Actions y descargas de Pexels. Si hay 403, preparar copias reducidas de los vídeos. |
+
 ## Flujo de trabajo
 
 - Tarea 04 (Next.js): revisar primero las fuentes y luego la preparación con sus pruebas. Integrar ambas partes juntas mediante `feat/playground-04-next`.
@@ -283,9 +290,22 @@ Más adelante: una vista separada con gráficas comparativas, sin instrumentaci�
 - [x] Servir en local una página principal con enlaces a las cinco demos, lanzada junto con ellas por `npm run dev`. `setup` genera `dist/shared/home` desde `home/` con el paquete y la versión de cada `demos/<demo>/package.json`; `dev` la sirve en http://127.0.0.1:8000 como sexto proceso; `preview` sirve la versión con subrutas de `dist/site`.
 - [x] Añadir `npm run use-scrollframe <versión>` para pasar las cinco demos a otra versión publicada de Scrollframe y dejarlas listas para probar. Acepta una versión exacta o `latest`, comprueba en npm todos los paquetes antes de escribir, fija versión y lockfile de cada demo y rehace `dist/shared` si existe la secuencia; la CLI se actualiza aparte.
 
-- [ ] Mostrar únicamente los cinco iconos oficiales centrados sobre fondo blanco, sin cabecera, pie ni desplazamiento. Adaptar la distribución a pantallas estrechas.
+- [x] Mostrar primero casa, cerveza y hamburguesa y debajo las cinco integraciones en `#frameworks`. Sustituye el diseño de solo cinco iconos en una pantalla. Probado en desarrollo y preview local a 1440, 390 y 320 px, sin desbordes. El móvil físico queda pendiente.
 - [ ] Usar enlaces con nombre accesible, foco visible y respuesta sutil al pasar el cursor. Verificar navegación con teclado y pantalla táctil.
-- [ ] Comprobar que la portada no descarga frames ni código de las aplicaciones.
+- [x] Comprobar que la portada no descarga frames ni código de las aplicaciones. En Chromium cargó las tres miniaturas `card.webp` y los iconos, sin manifiestos, fotogramas, MP4 ni scripts de las demos.
+
+#### Ejemplos de producto y evolución de la web
+
+- [ ] Confirmar en una preview autorizada si el sitio precompilado completo entra en el plan Hobby. Conservar calidad hasta verificarlo.
+- [ ] Ejecutar `examples/test/pages.mjs` contra la preview y comprobar en un móvil físico, incluido el encuadre del vaso de cerveza.
+- [ ] No retirar el proyecto original hasta que el dueño confirme el traspaso. No publicar en producción sin su visto bueno.
+
+- [ ] Crear una portada con una demostración interactiva y un ejemplo de instalación.
+- [ ] Ajustar en vivo calidad, resolución, fotogramas, longitud de scroll, suavizado, encuadre y textos.
+- [ ] Generar código copiable a partir de esos ajustes.
+- [ ] Mantener los videos y las demos al día con cada versión relevante.
+
+Quedan para la futura biblioteca: identidad visual, documentación, guías, comparativas, historial de versiones y videos de presentación.
 
 ### 5. Validar las subrutas en un único build
 
