@@ -9,6 +9,7 @@ updates:
       - /demos/next
       - /demos/angular
       - /demos/vue
+      - /examples
     schedule:
       interval: daily
     allow:

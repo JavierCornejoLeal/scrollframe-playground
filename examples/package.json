@@ -1,0 +1,27 @@
+{
+  "name": "scrollframe-examples",
+  "private": true,
+  "type": "module",
+  "description": "Example product pages built with Scrollframe",
+  "scripts": {
+    "media": "bash scripts/media.sh",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/serve.mjs",
+    "test": "node test/pages.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@fontsource-variable/albert-sans": "^5",
+    "@fontsource/alfa-slab-one": "^5",
+    "@fontsource/bagel-fat-one": "^5",
+    "@scrollframe/cli": "0.6.0",
+    "@scrollframe/core": "0.6.0",
+    "@scrollframe/element": "0.6.0",
+    "playwright": "1.65.1"
+  },
+  "allowScripts": {
+    "ffmpeg-static@5.3.0": true
+  }
+}
