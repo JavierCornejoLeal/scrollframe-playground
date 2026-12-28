@@ -110,7 +110,9 @@ test('deploys after demos and skips pull requests from forks and from Dependabot
   assert.equal(deploy.needs, 'demos');
   assert.equal(deploy.if, "github.event_name != 'pull_request' || " +
     '(github.event.pull_request.head.repo.full_name == github.repository && ' +
-    "github.event.pull_request.user.login != 'dependabot[bot]')");
+    "github.event.pull_request.user.login != 'dependabot[bot]' && " +
+    "github.event.pull_request.user.login != 'github-actions[bot]')");
+  assert.equal(runsFor(deploy.if, { event: 'pull_request', author: 'github-actions[bot]' }), false);
 });
 
 // Evaluates the job condition for one event, with the subset of GitHub expressions it uses.

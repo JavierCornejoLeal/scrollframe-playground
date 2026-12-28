@@ -40,6 +40,8 @@ function scratch() {
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
     scripts: { smoke: 'node -e "process.exit(Number(process.env.SMOKE_EXIT))"' },
   }));
+  writeFileSync(join(dir, 'scripts/video-matrix.spec.mjs'), 'process.exit(Number(process.env.MATRIX_EXIT ?? 0))');
+  writeFileSync(join(dir, 'scripts/switcher.spec.mjs'), 'process.exit(Number(process.env.SWITCHER_EXIT ?? 0))');
   mkdirSync(join(dir, 'examples'));
   writeFileSync(join(dir, 'examples/package.json'), JSON.stringify({ scripts: { test:
     'node -e "require(\'fs\').writeFileSync(\'../pages-args\', process.argv.slice(1).join(\' \')); process.exit(Number(process.env.PAGES_EXIT))" --' } }));
@@ -92,6 +94,14 @@ test('passes and stops the server when the smoke check and the example pages pas
   assert.equal(readFileSync(join(dir, 'pages-args'), 'utf8'), 'http://127.0.0.1:8000');
   assert.ok(existsSync(join(dir, 'stopped')));
 }));
+
+for (const key of ['MATRIX_EXIT', 'SWITCHER_EXIT']) {
+  test('fails if navigation fails: ' + key, { skip, timeout: 30000 }, () => withScratch(async dir => {
+    const { code } = await run(dir, { [key]: '7' });
+    assert.equal(code, 7);
+    assert.ok(existsSync(join(dir, 'stopped')));
+  }));
+}
 
 test('returns the smoke exit code and stops the server when it fails, after checking the example pages', { skip, timeout: 30000 }, () => withScratch(async dir => {
   const { code } = await run(dir, { SMOKE_EXIT: '3', PAGES_EXIT: '4' });
