@@ -18,7 +18,7 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
-    "@scrollframe/cli": "0.6.0",
+    "@scrollframe/cli": "0.9.0",
     "playwright": "1.65.1",
     "yaml": "2.9.1"
   }
