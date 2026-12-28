@@ -13,7 +13,7 @@ function scrollframePackage(demo) {
 }
 
 // Writes home/ to output, filling each card with the package its demo uses. With site, each
-// card links to its demo's subpath in dist/site instead of its dev port.
+// card links to its demo's subpath in dist/site instead of its dev port, and each example to /examples/.
 export function writeHome(output, { site = false } = {}) {
   const labels = Object.fromEntries(demos.map(demo => [demo, scrollframePackage(demo)]));
   const filled = new Set();
@@ -25,7 +25,7 @@ export function writeHome(output, { site = false } = {}) {
       return open + labels[demo] + close;
     });
   const linked = new Set();
-  const page = !site ? html : html.replace(/(<a class="card" href=")[^"]*(">[^]*?data-demo="(\w+)")/g,
+  const page = !site ? html : html.replaceAll('"http://127.0.0.1:4192/examples/', '"/examples/').replace(/(<a class="card" href=")[^"]*(">[^]*?data-demo="(\w+)")/g,
     (match, open, rest, demo) => {
       linked.add(demo);
       return open + '/' + demo + '/' + rest;

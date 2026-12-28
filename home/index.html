@@ -9,26 +9,63 @@
     *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-content: center;
-      gap: 2rem;
-      padding: 2rem 1rem;
       background: #fff;
       color: #111;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    header, main { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+    header { padding: 1.5rem 0 0; }
+    .brand { margin: 0; font-weight: 600; }
+    main ul { margin: 0; padding: 0; list-style: none; }
+    .examples { padding: clamp(2rem, 6vw, 4rem) 0; }
+    h1 {
+      max-width: 16ch;
+      margin: 0 0 clamp(1.5rem, 4vw, 2.5rem);
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+    .examples ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+      gap: 1.5rem;
+    }
+    .example {
+      display: grid;
+      gap: 0.75rem;
+      color: inherit;
+      font-weight: 600;
+      text-decoration: none;
+      border-radius: 0.75rem;
+    }
+    .example img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 0.75rem;
+      background: #f2f2f2;
+      transition: box-shadow 0.15s, transform 0.15s;
+    }
+    .example:hover img {
+      box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+      transform: translateY(-2px);
+    }
+    .example:focus-visible {
+      outline: 3px solid #1a73e8;
+      outline-offset: 3px;
+    }
+    .frameworks {
+      padding: 3rem 0 4rem;
+      border-top: 1px solid #e5e5e5;
       text-align: center;
     }
-    h1 { margin: 0; font-size: 2rem; }
-    p { margin: 0.5rem 0 0; color: #555; }
-    ul {
+    h2 { margin: 0 0 1.5rem; font-size: 1.125rem; font-weight: 500; color: #555; }
+    .frameworks ul {
       display: grid;
       grid-template-columns: repeat(5, 10rem);
       gap: 1rem;
       justify-content: center;
-      margin: 0;
-      padding: 0;
-      list-style: none;
     }
     .card {
       display: flex;
@@ -56,20 +93,33 @@
     .name { font-weight: 600; }
     .package { font-size: 0.8rem; color: #555; font-family: ui-monospace, Menlo, monospace; }
     @media (max-width: 56rem) {
-      ul { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); width: min(100%, 32rem); }
+      .frameworks ul {
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        width: min(100%, 32rem);
+        margin-inline: auto;
+      }
     }
     @media (prefers-reduced-motion: reduce) {
-      .card { transition: none; }
-      .card:hover { transform: none; }
+      .card, .example img { transition: none; }
+      .card:hover, .example:hover img { transform: none; }
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>Scrollframe Playground</h1>
-    <p>Test the latest Scrollframe release in five frameworks.</p>
+    <p class="brand">Scrollframe Playground</p>
   </header>
   <main>
+  <section class="examples">
+    <h1>Show the product while people scroll.</h1>
+    <ul>
+      <li><a class="example" href="http://127.0.0.1:4192/examples/house/"><img src="http://127.0.0.1:4192/examples/house/card.webp" alt="" width="1200" height="900"><span>A house tour</span></a></li>
+      <li><a class="example" href="http://127.0.0.1:4192/examples/beer/"><img src="http://127.0.0.1:4192/examples/beer/card.webp" alt="" width="1200" height="900"><span>A drink being poured</span></a></li>
+      <li><a class="example" href="http://127.0.0.1:4192/examples/burger/"><img src="http://127.0.0.1:4192/examples/burger/card.webp" alt="" width="1200" height="900"><span>A product that turns</span></a></li>
+    </ul>
+  </section>
+  <section id="frameworks" class="frameworks">
+    <h2>Test the latest Scrollframe release in five frameworks.</h2>
     <ul>
       <li>
         <a class="card" href="http://127.0.0.1:8080/">
@@ -107,6 +157,7 @@
         </a>
       </li>
     </ul>
+  </section>
   </main>
   <!-- Icons: Simple Icons (https://simpleicons.org, CC0 1.0). See home/README.md. -->
 </body>

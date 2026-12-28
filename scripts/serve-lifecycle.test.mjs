@@ -29,16 +29,16 @@ if (process.platform === 'win32') {
   });
 }
 
-// dev starts the home page and five demos; preview serves the whole site from one server.
+// dev starts the home page, five demos and the examples; preview serves the whole site from one server.
 const servers = {
-  dev: [6, '-m http.server 8000 --bind 127.0.0.1 --directory dist/shared/home'],
+  dev: [7, '-m http.server 8000 --bind 127.0.0.1 --directory dist/shared/home'],
   preview: [1, '-m http.server 8000 --bind 127.0.0.1 --directory dist/site'],
 };
 const scenarios = [['dev', 'fallo'], ['preview', 'Ctrl+C'], ['dev', 'bloqueo'], ['preview', 'segundo Ctrl+C'],
   ['preview', 'fallo'], ['dev', 'Ctrl+C'], ['preview', 'bloqueo'], ['dev', 'segundo Ctrl+C']];
 for (const [mode, scenario] of process.platform === 'win32' ? [] : scenarios) {
   const [count, server] = servers[mode];
-  test(`${mode}: ${scenario} cierra ${count === 1 ? 'el servidor del sitio' : 'los seis procesos, portada incluida'}`, async t => {
+  test(`${mode}: ${scenario} cierra ${count === 1 ? 'el servidor del sitio' : 'los siete procesos, portada incluida'}`, async t => {
     const { cwd, env } = fixture(t);
     for (const bin of ['npm', 'python3']) writeFileSync(join(cwd, 'bin', bin), `#!/usr/bin/env node
       require('node:fs').appendFileSync('calls', process.argv.slice(2).join(' ') + '\\n');

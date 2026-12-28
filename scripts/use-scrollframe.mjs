@@ -117,7 +117,9 @@ if (rebuild) {
   const env = { ...process.env };
   delete env.SEQUENCE;
   for (const action of ['clean', 'setup']) {
-    const result = spawnSync(process.execPath, ['scripts/local.mjs', action], { stdio: 'inherit', env });
+    const result = spawnSync(process.execPath, ['scripts/local.mjs', action], {
+      stdio: 'inherit', env: { ...env, PLAYGROUND_DEMO_REFRESH: '1' },
+    });
     if (result.error || result.status !== 0) {
       if (result.error) console.error(result.error.message);
       fail('No se pudo reconstruir dist/shared; las demos ya usan la nueva versión. '
