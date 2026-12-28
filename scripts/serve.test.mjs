@@ -20,7 +20,9 @@ const dev = [
   'npm run dev --prefix dist/shared/vue -- --host 127.0.0.1 --port 5174 --strictPort',
 ];
 
-for (const [action, expected] of [['dev', [home, ...dev]], ['preview', [site]],
+// The three product pages, served by their own script on port 4192.
+const examples = 'npm run dev --prefix examples';
+for (const [action, expected] of [['dev', [home, ...dev, examples]], ['preview', [site]],
   ...demos.map((name, i) => [`dev:${name}`, [dev[i]]])]) {
   test(`${action} lanza los servidores solicitados y propaga el fallo de uno`, t => {
     const cwd = mkdtempSync(join(tmpdir(), 'serve-'));

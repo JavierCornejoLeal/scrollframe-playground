@@ -32,6 +32,12 @@ function fixture(t) {
     if (process.argv[2] !== 'all') process.exit(2);
     mkdirSync('dist/shared', { recursive: true });`);
   write('bin/npm', '#!/bin/sh\necho "${PLAYGROUND_BASE_PATH:+PLAYGROUND_BASE_PATH=$PLAYGROUND_BASE_PATH }$@" >> calls\n');
+  // The frames of npm run media --prefix examples, and a build that writes each page.
+  for (const slug of slugs) write(`examples/public/${slug}/manifest.json`, '{}');
+  write('examples/scripts/build.mjs', `import { appendFileSync, writeFileSync } from 'node:fs';
+    appendFileSync('calls', 'examples build' + (process.env.SITE_URL ? ' ' + process.env.SITE_URL : '') + '\\n');
+    for (const slug of ${JSON.stringify(slugs)}) writeFileSync('examples/public/' + slug + '/index.html', slug);`);
+  write('examples/node_modules/.package-lock.json', '{}');
   const run = (action, env = { SEQUENCE: 'custom frames' }) => {
     const args = JSON.parse(readFileSync(join(cwd, 'package.json'))).scripts[action].split(' ');
     assert.equal(args.shift(), 'node');
@@ -45,14 +51,41 @@ function fixture(t) {
   return { cwd, run, write, calls };
 }
 
+const slugs = ['house', 'beer', 'burger'];
 const frameworks = ['react', 'vue', 'angular', 'next'];
 const ok = { status: 0, stdout: '', stderr: '' };
-test('setup instala HTML, prepara all y luego instala las cuatro aplicaciones', t => {
+const examples = 'ci --prefix examples --ignore-scripts\n';
+const setupCalls = (sequence = 'custom frames') => `ci --prefix demos/html --ignore-scripts\nprepare all ${sequence}\n`
+  + frameworks.map(d => `ci --prefix dist/shared/${d} --ignore-scripts\n`).join('') + examples;
+test('setup instala HTML, prepara all, instala las cuatro aplicaciones y prepara los ejemplos para dev', t => {
   const { cwd, run, calls } = fixture(t);
   assert.deepEqual(run('setup'), ok);
   assert.ok(existsSync(join(cwd, 'dist/shared/.ready')));
-  assert.equal(calls(), 'ci --prefix demos/html --ignore-scripts\nprepare all custom frames\n'
-    + frameworks.map(d => `ci --prefix dist/shared/${d} --ignore-scripts\n`).join(''));
+  assert.equal(calls(), setupCalls() + 'examples build\n');
+  assert.equal(readFileSync(join(cwd, 'examples/public/beer/index.html'), 'utf8'), 'beer');
+});
+
+test('setup sirve el vídeo de cada producto desde el origen de cada demo sin copiar las páginas', t => {
+  const { cwd, run, write } = fixture(t);
+  write('examples/public/beer/mobile-light/frame-0000.webp', 'light frame');
+  write('examples/public/beer/clip.mp4', 'private input');
+  assert.deepEqual(run('setup'), ok);
+  for (const dir of ['html', ...frameworks.map(demo => demo + '/public')]) {
+    const base = join(cwd, 'dist/shared', dir, 'examples');
+    for (const slug of slugs) assert.equal(readFileSync(join(base, slug, 'manifest.json'), 'utf8'), '{}');
+    assert.equal(readFileSync(join(base, 'beer/mobile-light/frame-0000.webp'), 'utf8'), 'light frame');
+    assert.equal(existsSync(join(base, 'beer/index.html')), false);
+    assert.equal(existsSync(join(base, 'beer/clip.mp4')), false);
+  }
+});
+
+test('setup sin los fotogramas de los ejemplos instala sus dependencias y explica cómo verlos', t => {
+  const { cwd, run, calls } = fixture(t);
+  rmSync(join(cwd, 'examples/public/burger/manifest.json'));
+  assert.deepEqual(run('setup'), { status: 0, stderr: '', stdout: 'Faltan los fotogramas de los ejemplos. '
+    + 'Para verlos en dev, ejecutá npm run media --prefix examples y npm run build --prefix examples.\n' });
+  assert.equal(calls(), setupCalls());
+  assert.ok(existsSync(join(cwd, 'dist/shared/.ready')));
 });
 
 const packageTexts = html => [...html.matchAll(/data-demo="(\w+)">([^<]*)</g)].map(([, demo, text]) => [demo, text]);
@@ -79,8 +112,7 @@ test('setup falla sin .ready si una demo no declara su paquete de Scrollframe', 
   write('demos/vue/package.json', JSON.stringify({ dependencies: { '@scrollframe/core': '7.7.7' } }));
   assert.deepEqual(run('setup'), { status: 1, stdout: '',
     stderr: 'Falta @scrollframe/react o @scrollframe/element en demos/vue/package.json.\n' });
-  assert.equal(calls(), 'ci --prefix demos/html --ignore-scripts\nprepare all custom frames\n'
-    + frameworks.map(d => `ci --prefix dist/shared/${d} --ignore-scripts\n`).join(''));
+  assert.equal(calls(), setupCalls() + 'examples build\n');
   assert.equal(existsSync(join(cwd, 'dist/shared/.ready')), false);
   assert.deepEqual(run('build'), { status: 1, stdout: '', stderr: 'Ejecutá npm run setup antes de compilar.\n' });
 });
@@ -89,8 +121,7 @@ test('setup usa por defecto la secuencia de npm run frames en dist/sequence', t 
   const { run, write, calls } = fixture(t);
   write('dist/sequence/manifest.json', '{}');
   assert.deepEqual(run('setup', {}), ok);
-  assert.equal(calls(), 'ci --prefix demos/html --ignore-scripts\nprepare all dist/sequence\n'
-    + frameworks.map(d => `ci --prefix dist/shared/${d} --ignore-scripts\n`).join(''));
+  assert.equal(calls(), setupCalls('dist/sequence') + 'examples build\n');
 });
 
 test('setup sin secuencia indica npm run frames y no instala nada', t => {
@@ -101,8 +132,8 @@ test('setup sin secuencia indica npm run frames y no instala nada', t => {
   assert.equal(existsSync(join(cwd, 'dist/shared')), false);
 });
 
-// Each framework is built for its subpath in dist/site; the commands receive the base path.
-const builds = 'run build --prefix dist/shared/react -- --base /react/\n'
+// The examples are built first, then each framework for its subpath in dist/site.
+const builds = 'examples build\nrun build --prefix dist/shared/react -- --base /react/\n'
   + 'run build --prefix dist/shared/vue -- --base /vue/\n'
   + 'run build --prefix dist/shared/angular -- --base-href /angular/\n'
   + 'PLAYGROUND_BASE_PATH=/next run build --prefix dist/shared/next\n';
@@ -120,6 +151,7 @@ function built(t) {
   write('dist/shared/sequence/mobile/0000.webp', 'frame');
   for (const [demo, dir] of Object.entries(outputs)) {
     write(`dist/shared/${dir}/sequence/manifest.json`, 'copy');
+    write(`dist/shared/${dir}/examples/house/manifest.json`, 'dev only');
     if (demo === 'html') {
       write('dist/shared/html/index.html', htmlPage);
       write('dist/shared/html/index.global.js', 'js');
@@ -140,7 +172,8 @@ function tree(dir, prefix = '') {
 const siteFiles = ['angular/assets/app.js', 'angular/index.html', 'html/index.global.js', 'html/index.html',
   'html/scroll-sequence.css', 'icons/angular.svg', 'icons/html5.svg', 'icons/nextdotjs.svg', 'icons/react.svg',
   'icons/vuedotjs.svg', 'index.html', 'next/assets/app.js', 'next/index.html', 'react/assets/app.js', 'react/index.html',
-  'sequence/manifest.json', 'sequence/mobile/0000.webp', 'vue/assets/app.js', 'vue/index.html'];
+  'sequence/manifest.json', 'sequence/mobile/0000.webp', 'vue/assets/app.js', 'vue/index.html']
+  .concat(slugs.flatMap(slug => [`examples/${slug}/index.html`, `examples/${slug}/manifest.json`])).sort();
 
 test('build compila las cuatro aplicaciones con su ruta base y reúne dist/site con una sola secuencia', t => {
   const { cwd, run, calls, write } = built(t);
@@ -159,6 +192,7 @@ test('build compila las cuatro aplicaciones con su ruta base y reúne dist/site 
     .replace('"/index.global.js"', '"/html/index.global.js"'));
   assert.equal(site('sequence/manifest.json'), '{"baseUrl":"/sequence"}');
   assert.equal(site('sequence/mobile/0000.webp'), 'frame');
+  assert.equal(site('examples/house/index.html'), 'house');
   assert.equal(readFileSync(join(cwd, 'dist/keep'), 'utf8'), 'original');
   assert.equal(readFileSync(join(cwd, 'dist/shared/react/dist/sequence/manifest.json'), 'utf8'), 'copy');
   // Repeating the build regenerates the same site.
@@ -174,9 +208,45 @@ test('la portada del sitio enlaza las subrutas con las mismas tarjetas y version
   const links = [...home.matchAll(/<a class="card" href="([^"]+)">[^]*?data-demo="(\w+)">/g)].map(([, href, demo]) => [demo, href]);
   assert.deepEqual(links, versions.map(([demo]) => [demo, `/${demo}/`]));
   assert.deepEqual(packageTexts(home), versions.map(([demo, pkg, version]) => [demo, `${pkg} ${version}`]));
-  const withoutLinks = html => withoutPackages(html).replace(/(<a class="card" href=")[^"]*/g, '$1');
+  const withoutLinks = html => withoutPackages(html).replace(/(<a class="card" href=")[^"]*/g, '$1')
+    .replaceAll('"http://127.0.0.1:4192/examples/', '"/examples/');
   assert.equal(withoutLinks(home), withoutLinks(source));
   assert.doesNotMatch(home, /127\.0\.0\.1/);
+  // The examples link their subpath with the exact markup of the handoff.
+  const flat = html => html.replace(/>\s+</g, '><');
+  assert.ok(flat(home).includes(flat(`<section class="examples">
+  <h1>Show the product while people scroll.</h1>
+  <ul>
+    <li><a class="example" href="/examples/house/"><img src="/examples/house/card.webp" alt="" width="1200" height="900"><span>A house tour</span></a></li>
+    <li><a class="example" href="/examples/beer/"><img src="/examples/beer/card.webp" alt="" width="1200" height="900"><span>A drink being poured</span></a></li>
+    <li><a class="example" href="/examples/burger/"><img src="/examples/burger/card.webp" alt="" width="1200" height="900"><span>A product that turns</span></a></li>
+  </ul>
+</section>`)));
+  assert.match(home, /<section id="frameworks"/);
+});
+
+test('build pasa SITE_URL a los ejemplos para las vistas previas de los enlaces', t => {
+  const { run, calls } = built(t);
+  assert.deepEqual(run('build', { SITE_URL: 'https://scrollframe-playground.vercel.app' }), ok);
+  assert.equal(calls(), builds.replace('examples build', 'examples build https://scrollframe-playground.vercel.app'));
+});
+
+test('build sin los fotogramas de los ejemplos falla con un mensaje claro y sin sitio', t => {
+  const { cwd, run, calls, write } = built(t);
+  write('dist/site/index.html', 'old');
+  rmSync(join(cwd, 'examples/public/house/manifest.json'));
+  assert.deepEqual(run('build'), { status: 1, stdout: '',
+    stderr: 'Faltan los fotogramas de los ejemplos en examples/public. Ejecutá npm run media --prefix examples.\n' });
+  assert.equal(calls(), '');
+  assert.equal(existsSync(join(cwd, 'dist/site')), false);
+});
+
+test('build sin las dependencias de los ejemplos pide repetir setup', t => {
+  const { cwd, run, calls } = built(t);
+  rmSync(join(cwd, 'examples/node_modules'), { recursive: true });
+  assert.deepEqual(run('build'), { status: 1, stdout: '',
+    stderr: 'Faltan las dependencias de los ejemplos. Ejecutá npm run clean y npm run setup.\n' });
+  assert.equal(calls(), '');
 });
 
 test('build fallido no deja un sitio anterior que preview pueda servir', t => {
@@ -184,7 +254,7 @@ test('build fallido no deja un sitio anterior que preview pueda servir', t => {
   write('dist/site/index.html', 'old');
   write('bin/npm', '#!/bin/sh\necho "$@" >> calls\nif [ "$4" = dist/shared/vue ]; then exit 8; fi\n');
   assert.deepEqual(run('build'), { status: 8, stdout: '', stderr: '' });
-  assert.equal(calls(), 'run build --prefix dist/shared/react -- --base /react/\n'
+  assert.equal(calls(), 'examples build\nrun build --prefix dist/shared/react -- --base /react/\n'
     + 'run build --prefix dist/shared/vue -- --base /vue/\n');
   assert.equal(existsSync(join(cwd, 'dist/site')), false);
 });

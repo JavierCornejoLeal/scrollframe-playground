@@ -3,10 +3,21 @@
 // poster, so it is painted with the first render; the element adopts it instead of creating its own.
 import "@scrollframe/element";
 import "@scrollframe/element/style.css";
+
+// ?video=house|beer|burger plays that product's sequence; the element then renders its poster and canvas
+// from the manifest, so the sample poster is not loaded. Any other value keeps the sample.
+const VIDEOS = new Map([
+  ["house", "Moving through a bright open kitchen towards the living room and the garden"],
+  ["beer", "Lager being poured into a glass until it is full and clear"],
+  ["burger", "A cheeseburger with ketchup turning slowly on a wooden board"],
+]);
+const slug = new URLSearchParams(location.search).get("video") ?? "";
+const product = VIDEOS.has(slug) ? slug : null;
 </script>
 
 <template>
-  <scroll-sequence src="/sequence/manifest.json" alt="A calm lake reflecting green mountains and clouds, with palm trees and a small house on the shore; the camera moves forward until it is framed by branches.">
+  <scroll-sequence v-if="product" :key="product" :src="`/examples/${product}/manifest.json`" :alt="VIDEOS.get(product)" />
+  <scroll-sequence v-else src="/sequence/manifest.json" alt="A calm lake reflecting green mountains and clouds, with palm trees and a small house on the shore; the camera moves forward until it is framed by branches.">
     <div data-sf-stage="" style="position:sticky;top:0;height:100svh;overflow:hidden"><picture><source media="(max-aspect-ratio: 600/1000)" srcset="/sequence/mobile/poster.webp" width="1296" height="2160" type="image/webp"><source media="(max-aspect-ratio: 800/1000)" srcset="/sequence/tablet/poster.webp" width="1440" height="1800" type="image/webp"><source media="(max-width: 1920px)" srcset="/sequence/desktop/poster.webp" width="1920" height="1080" type="image/webp"><img src="/sequence/large/poster.webp" alt="A calm lake reflecting green mountains and clouds, with palm trees and a small house on the shore; the camera moves forward until it is framed by branches." width="2560" height="1440" loading="eager" fetchpriority="high" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></picture></div>
   </scroll-sequence>
 </template>

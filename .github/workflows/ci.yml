@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   demos:
-    name: Install, build and smoke-test the five demos
+    name: Install, build and smoke-test the five demos and the examples
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -32,6 +32,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             demos/*/package-lock.json
+            examples/package-lock.json
 
       - name: Use npm 12
         run: npm install -g npm@12.2.0
@@ -42,25 +43,54 @@ jobs:
       - name: Install the pinned CLI and Playwright
         run: npm ci --ignore-scripts
 
+      # Without the bundled FFmpeg download: media.sh uses the system FFmpeg installed above.
+      - name: Install the pinned example tooling
+        run: npm ci --prefix examples --ignore-scripts
+
       - name: Playground tests
         run: npm test
 
       - name: Generate the sequence from media/sample.mp4
         run: npm run frames
 
+      # Generating the three examples takes minutes, so their frames are cached at full quality
+      # (2560 px sets included). Bump the version in the key to drop frames made with other
+      # settings. npm run build always rewrites the pages.
+      - name: Restore the example frames
+        id: examples-media
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: examples/public
+          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+
+      - name: Generate the example frames from the Pexels clips
+        if: steps.examples-media.outputs.cache-hit != 'true'
+        run: npm run media --prefix examples
+
+      # Saved right away, so a later failing check does not throw away minutes of work.
+      - name: Cache the example frames
+        if: steps.examples-media.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: examples/public
+          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+
       - name: Prepare the five demos
         run: npm run setup
 
       - name: Build the site with subpaths
         run: npm run build
+        env:
+          SITE_URL: https://scrollframe-playground.vercel.app
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      # examples/test/pages.mjs also opens Firefox and WebKit; both lockfiles pin the same Playwright.
+      - name: Install Chromium, Firefox and WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
 
       - name: Smoke check fixtures
         run: node --test scripts/smoke.spec.mjs
 
-      - name: Smoke check the five demos on npm run preview
+      - name: Smoke check the five demos and the examples on npm run preview
         run: scripts/ci-smoke.sh
 
       - name: Hand the smoke-tested site to the deploy job

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { lstatSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { writeHome } from './home.mjs';
 
@@ -17,6 +17,52 @@ const builds = {
   next: [[], { PLAYGROUND_BASE_PATH: '/next' }],
 };
 const stat = path => lstatSync(path, { throwIfNoEntry: false });
+// The frames of npm run media --prefix examples; its build needs them.
+const products = ['house', 'beer', 'burger'];
+const examplesMedia = () => products.every(slug => stat(`examples/public/${slug}/manifest.json`)?.isFile());
+
+// Each dev server needs same-origin media. Link the generated copies, not the originals.
+function stageProductMedia() {
+  const targets = ['html', ...frameworks.map(name => name + '/public')];
+  for (const slug of products) {
+    const source = 'examples/public/' + slug;
+    const files = ['manifest.json'];
+    const variants = [];
+    for (const variant of readdirSync(source, { withFileTypes: true })) {
+      if (!variant.isDirectory() || !/^(mobile|tablet|desktop|large)(-light)?$/.test(variant.name)) continue;
+      variants.push(variant.name);
+      for (const file of readdirSync(source + '/' + variant.name, { withFileTypes: true })) {
+        if (file.isFile() && file.name.endsWith('.webp')) files.push(variant.name + '/' + file.name);
+      }
+    }
+    for (const target of targets) {
+      const dest = `${output}/${target}/examples/${slug}`;
+      mkdirSync(dest, { recursive: true });
+      for (const variant of variants) mkdirSync(dest + '/' + variant);
+      for (const file of files) {
+        const path = dest + '/' + file;
+        if (target === 'html') copyFileSync(source + '/' + file, path);
+        else linkSync(`${output}/html/examples/${slug}/${file}`, path);
+      }
+    }
+  }
+}
+// Navigation belongs to the playground, never to the standalone npm demos.
+function stageSwitcher() {
+  for (const name of ['html', ...frameworks]) {
+    const dir = output + '/' + name;
+    const entry = dir + '/' + (name === 'next' ? 'app/layout.tsx' : name === 'angular' ? 'src/index.html' : 'index.html');
+    if (!stat(entry)) continue;
+    const source = readFileSync(entry, 'utf8');
+    const script = `<script src="./switcher.js" data-framework="${name}" defer></script>`;
+    const marker = name === 'next' ? '</body>' : '</head>';
+    if (!source.includes(marker)) throw new Error('Falta ' + marker + ' en ' + entry);
+    copyFileSync('home/switcher.js', dir + (name === 'html' ? '' : '/public') + '/switcher.js');
+    writeFileSync(entry, source.replace(marker, script + marker));
+  }
+}
+
+const examplesBuild = [process.execPath, ['examples/scripts/build.mjs']];
 
 function fail(message) {
   console.error(message);
@@ -48,7 +94,16 @@ switch (process.argv[2]) {
     run(process.execPath, ['scripts/prepare-demo.mjs', 'all', sequence]);
     writeFileSync(marker, '', { flag: 'wx' });
     for (const demo of frameworks) run('npm', ['ci', '--prefix', output + '/' + demo, '--ignore-scripts']);
+    // use-scrollframe only refreshes the demo packages and their shared sequence.
+    if (process.env.PLAYGROUND_DEMO_REFRESH !== '1') {
+      run('npm', ['ci', '--prefix', 'examples', '--ignore-scripts']);
+      if (examplesMedia()) run(...examplesBuild);
+      else console.log('Faltan los fotogramas de los ejemplos. '
+        + 'Para verlos en dev, ejecutá npm run media --prefix examples y npm run build --prefix examples.');
+    }
     try {
+      stageSwitcher();
+      if (examplesMedia()) stageProductMedia();
       writeHome(output + '/home');
     } catch (error) {
       fail(error.message);
@@ -62,6 +117,11 @@ switch (process.argv[2]) {
     const { site, writeSite } = await import('./site.mjs');
     // Remove the previous site first, so a failed build never leaves one for preview.
     rmSync(site, { recursive: true, force: true });
+    if (!stat('examples/node_modules')) fail('Faltan las dependencias de los ejemplos. Ejecutá npm run clean y npm run setup.');
+    if (!examplesMedia()) {
+      fail('Faltan los fotogramas de los ejemplos en examples/public. Ejecutá npm run media --prefix examples.');
+    }
+    run(...examplesBuild);
     for (const demo of frameworks) {
       const [args, env] = builds[demo];
       run('npm', ['run', 'build', '--prefix', output + '/' + demo, ...args], env);

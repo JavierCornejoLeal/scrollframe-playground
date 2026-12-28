@@ -1,0 +1,24 @@
+# Complete playground
+feat/complete-playground from main 74a182d • single PR, no merge of this PR
+
+## Specs
+S1. «Sí, abrir una PR completa contra main (recomendado)» — «Casa, cerveza, hamburguesa y selectores juntos en una preview. Es una PR grande, pero evita otra cadena de ramas. Sin fusionarla.»
+S2. «Actualizar y publicar si pasan las pruebas» — «Preparar una PR automática, validar compilación y navegación, y habilitar la integración automática si las reglas de GitHub lo permiten. Si falla, avisar sin publicar.»
+S3. «Autorizar que Actions cree PR en el repositorio» — «Cambiar el ajuste conjunto “crear y aprobar PR”. El flujo usará solo creación, nunca autoaprobación. Fusionará únicamente actualizaciones verificadas de Scrollframe y lanzará el despliegue.»
+
+## Tasks
+T1 S1 | parent | in progress | integrate prior product and switcher commits with 0.9.0
+T2 S2 | worker | pending | stable npm release preparation and validation
+T3 S2 S3 | worker | pending | scheduled tested update workflow and deployment
+T4 S1 S2 S3 | parent | pending | verification, single PR and preview
+
+## Log
+L1. Pero una cosa esta solamente en la Preview no??
+
+Aparte que no aparece lo que hicimos en el traspaso que te comente, con luego las ideas que te dije sigue siendo el mismo playground de siempre solo que con la supuesta nueva version
+
+aparte la idea que siempre se actualize con lo de scrollframe para no tener que estar haciendo el moñas
+L2. Sí, abrir una PR completa contra main (recomendado)
+L3. Actualizar y publicar si pasan las pruebas
+L4. Autorizar que Actions cree PR en el repositorio
+L5. Actions creation enabled; default permissions read unchanged. No native auto-merge or main protection. #49 merged, #45 closed.
