@@ -34,7 +34,8 @@ function fail(message) {
 
 // Follows symlinks, so linked inputs are validated and copied as real files.
 const stat = (path) => statSync(path, { throwIfNoEntry: false });
-const VARIANTS = ['mobile', 'tablet', 'desktop', 'large'];
+// Each set may have a lighter <set>-light copy (CLI 0.6+, listed under lightSets) for slow connections.
+const VARIANTS = ['mobile', 'tablet', 'desktop', 'large'].flatMap((set) => [set, `${set}-light`]);
 const args = process.argv.slice(2);
 if (args.length !== 2) fail('Uso: node scripts/prepare-demo.mjs <html|react|next|angular|vue|all> <ruta-a-secuencia>');
 const [target, sequenceArg] = args;

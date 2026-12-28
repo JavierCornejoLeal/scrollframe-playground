@@ -107,6 +107,25 @@ test('all comparte una sola secuencia entre las cinco demos sin enlazar el origi
   }
 });
 
+// CLI 0.6 adds a lighter <set>-light folder per set, listed under lightSets; the player loads it on a slow connection.
+test('copia las carpetas ligeras de cada set junto a las normales', (t) => {
+  const sets = ['mobile', 'tablet', 'desktop', 'large'];
+  const media = ['manifest.json', ...sets.flatMap((set) => [`${set}/0001.webp`, `${set}-light/0001.webp`])];
+  const repo = setup(t, 'react', { sequence: [...media, 'other-light/0001.webp'] });
+  const result = run(repo, 'react', 'seq');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(files(join(repo, 'dist/npm/react/public/sequence')), media.sort());
+  const shared = setup(t, 'html', { sequence: media });
+  for (const [demo, paths] of Object.entries(FIXTURES)) {
+    for (const path of paths) write(join(shared, 'demos', demo, path));
+  }
+  assert.equal(run(shared, 'all', 'seq').status, 0);
+  for (const demo of Object.keys(FIXTURES)) {
+    const folder = join(shared, 'dist/shared', demo, demo === 'html' ? 'sequence' : 'public/sequence');
+    assert.deepEqual(files(folder), media.sort(), demo);
+  }
+});
+
 test('all no mezcla secuencias con una salida anterior', (t) => {
   const repo = setup(t);
   const marker = join(repo, 'dist/shared/keep.txt');

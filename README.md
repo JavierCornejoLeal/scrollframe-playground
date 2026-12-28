@@ -14,14 +14,15 @@ Scrollframe. Aquí se comprueba que la herramienta funciona en cada integración
 
 | Demo | Framework | Paquete de Scrollframe | Carpeta |
 | --- | --- | --- | --- |
-| HTML | HTML + JavaScript | `@scrollframe/element` 0.5.0 (Web Component) | `demos/html` |
-| React | React + Vite | `@scrollframe/react` 0.5.0 | `demos/react` |
-| Next.js | Next.js (App Router) | `@scrollframe/react` 0.5.0 | `demos/next` |
-| Angular | Angular | `@scrollframe/element` 0.5.0 (Web Component) | `demos/angular` |
-| Vue | Vue + Vite | `@scrollframe/element` 0.5.0 (Web Component) | `demos/vue` |
+| HTML | HTML + JavaScript | `@scrollframe/core` y `@scrollframe/element` (Web Component) | `demos/html` |
+| React | React + Vite | `@scrollframe/core` y `@scrollframe/react` | `demos/react` |
+| Next.js | Next.js (App Router) | `@scrollframe/core` y `@scrollframe/react` | `demos/next` |
+| Angular | Angular | `@scrollframe/core` y `@scrollframe/element` (Web Component) | `demos/angular` |
+| Vue | Vue + Vite | `@scrollframe/core` y `@scrollframe/element` (Web Component) | `demos/vue` |
 
-Las cinco páginas son iguales: la secuencia ocupa la pantalla y, debajo, aparece el nombre de la
-integración y el paquete usado. La secuencia se genera con `@scrollframe/cli` 0.5.1.
+Las cinco páginas muestran únicamente la secuencia generada con `@scrollframe/cli`. La versión
+exacta de cada paquete está fijada en `demos/<demo>/package.json` (y la de la CLI en el
+`package.json` de la raíz), con su lockfile; la portada muestra la que usa cada demo.
 
 ## Requisitos
 
@@ -48,7 +49,8 @@ Abrí la portada en <http://127.0.0.1:8000>: enlaza las cinco demos y muestra el
 versión de Scrollframe que usa cada una.
 
 `npm run frames` tarda alrededor de un minuto y genera 235 frames por variante (mobile, tablet,
-desktop y large). `npm run setup` copia la secuencia una sola vez en `dist/shared`, instala cada
+desktop y large) y una variante ligera de cada una (`mobile-light`, ..., listadas en `lightSets` del
+manifest), que el reproductor usa solo con conexión lenta en Chrome y Android. `npm run setup` copia la secuencia una sola vez en `dist/shared`, instala cada
 demo y genera la portada en `dist/shared/home` a partir de `home/`, con las versiones de
 `demos/<demo>/package.json`.
 
@@ -178,6 +180,21 @@ nunca se cancelan. `npm test` incluye
 `scripts/vercel-deploy.test.mjs`, que prueba `scripts/vercel-deploy.sh` con una CLI de Vercel
 simulada, sin red ni cuenta.
 
+## Nuevas versiones de Scrollframe
+
+[`.github/dependabot.yml`](.github/dependabot.yml) revisa npm los días hábiles. Agrupa las
+actualizaciones por paquete: una PR de `@scrollframe/core` cubre las cinco demos, una de
+`@scrollframe/react` cubre React y Next.js, una de `@scrollframe/element` cubre HTML, Vue
+y Angular, y una de `@scrollframe/cli` actualiza la raíz. Cada PR mantiene versiones exactas
+y actualiza los lockfiles afectados. Si hay restricciones incompatibles, revisá las PR
+por separado antes de integrar: CI exige una misma versión por paquete en todas las demos.
+
+CI prueba esa PR como cualquier otra (`npm test`, `frames`, `setup`, `build` y la comprobación
+de humo en Chromium), pero el job `deploy` se salta las PR de Dependabot (`dependabot[bot]`),
+que no pueden leer el secreto `VERCEL_TOKEN`: no hay preview ni comentario. Producción no cambia
+hasta integrar la PR en `main`. Si la CLI nueva cambia la secuencia generada, revisá la PR antes
+de integrarla. `scripts/dependabot.test.mjs` comprueba la configuración.
+
 ## Otros comandos
 
 | Comando | Qué hace |
@@ -198,7 +215,7 @@ el comando nunca sobrescribe una secuencia existente.
 ## Probar otra versión de Scrollframe
 
 ```sh
-npm run use-scrollframe 0.6.0    # o una prerelease como 0.6.0-rc.1, o latest
+npm run use-scrollframe latest   # o una versión exacta (1.2.3) o una prerelease (1.2.3-rc.1)
 npm run build                    # compila el sitio con la nueva versión
 npm run preview                  # en otra terminal
 npm run smoke                    # comprueba las cinco demos en el navegador
@@ -213,7 +230,10 @@ alguna no existe, lo indica y no cambia nada. Después fija la versión exacta e
 `demos/<demo>/package.json`, actualiza su `package-lock.json` sin tocar el resto de dependencias
 y muestra el cambio de cada demo. Si existe `dist/sequence`, vuelve a preparar `dist/shared`
 (`clean` y `setup`) para que la portada muestre la nueva versión; si no, indica que antes hay que
-ejecutar `npm run frames` y `npm run setup`. No cambia `@scrollframe/cli`.
+ejecutar `npm run frames` y `npm run setup`. No cambia `@scrollframe/cli`: actualizala en la raíz
+con `npm install --ignore-scripts --save-exact -D @scrollframe/cli@<versión>` (la versión publicada
+que quieras probar) y regenerá la secuencia. Para las versiones estables no hace falta: Dependabot
+abre la PR (ver [Nuevas versiones de Scrollframe](#nuevas-versiones-de-scrollframe)).
 
 ## Feedback para Scrollframe
 

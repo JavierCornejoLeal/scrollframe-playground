@@ -83,11 +83,12 @@ jobs:
   # Pull requests and manual runs outside main get a preview; main gets a staged production
   # deployment that is promoted only if the smoke check passes and the commit is still the head
   # of main (the script checks the ref exactly, since expressions ignore case). Pull requests
-  # from forks are skipped because they cannot read the VERCEL_TOKEN secret.
+  # from forks and from Dependabot are skipped because they cannot read the VERCEL_TOKEN secret;
+  # job demos still builds and smoke-tests them.
   deploy:
     name: Deploy to Vercel and smoke-test the deployment
     needs: demos
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
