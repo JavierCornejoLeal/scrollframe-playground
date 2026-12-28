@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 
 // The example pages link /#frameworks; in dev that request reaches port 4192, so it returns to the home page.
 test('el servidor de los ejemplos devuelve su raíz a /#frameworks de la portada de dev', async t => {
-  const child = spawn(process.execPath, [new URL('../examples/scripts/serve.mjs', import.meta.url).pathname],
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../examples/scripts/serve.mjs', import.meta.url))],
     { env: { ...process.env, EXAMPLES_PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'] });
   t.after(() => child.kill());
   const [line] = await once(child.stdout, 'data');
