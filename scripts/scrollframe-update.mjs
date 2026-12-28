@@ -10,6 +10,7 @@ process.on('uncaughtException', error => {
   console.error(`${error.message}\nNothing was changed.`);
   process.exit(1);
 });
+if (process.argv.length !== 2) throw new Error('Usage: node scripts/scrollframe-update.mjs');
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const REGISTRY = 'https://registry.npmjs.org/';
 const DIRS = ['.', 'examples', 'demos/html', 'demos/react', 'demos/next', 'demos/angular', 'demos/vue'];

@@ -60,10 +60,10 @@ function fixture(t, layout = pins, version = '1.0.0') {
   }
   write('bin/npm', fakeNpm, 0o755);
   const snapshot = () => dirs.flatMap(d => ['package.json', 'package-lock.json'].map(f => readFileSync(join(cwd, d, f), 'utf8')));
-  const run = (registry, env = {}, path = `${join(cwd, 'bin')}:${process.env.PATH}`) => {
+  const run = (registry, env = {}, path = `${join(cwd, 'bin')}:${process.env.PATH}`, args = []) => {
     write('registry.json', JSON.stringify(registry));
     write('calls', '');
-    const r = spawnSync(process.execPath, ['scripts/scrollframe-update.mjs'], { cwd, encoding: 'utf8',
+    const r = spawnSync(process.execPath, ['scripts/scrollframe-update.mjs', ...args], { cwd, encoding: 'utf8',
       env: { ...process.env, PATH: path, FAKE_LOG: join(cwd, 'calls'), FAKE_REGISTRY: join(cwd, 'registry.json'), ...env } });
     return { ...r, calls: readFileSync(join(cwd, 'calls'), 'utf8').trim().split('\n').filter(Boolean) };
   };
@@ -138,6 +138,15 @@ for (const [label, env] of [['a stale lock resolution', { FAKE_STALE: '1' }], ['
     assert.deepEqual(f.snapshot(), before);
   });
 }
+
+test('rejects unsupported arguments before calling npm or changing files', t => {
+  const f = fixture(t);
+  const before = f.snapshot();
+  const r = f.run(registry({ cli: { latest: '1.1.0', versions: ['1.1.0'] } }), {}, undefined, ['--dry-run']);
+  assert.deepEqual([r.status, r.stdout, r.stderr], [1, '', 'Usage: node scripts/scrollframe-update.mjs\nNothing was changed.\n']);
+  assert.deepEqual(r.calls, []);
+  assert.deepEqual(f.snapshot(), before);
+});
 
 test('rejects non-exact pins', t => {
   const f = fixture(t, pins, '^1.0.0');
