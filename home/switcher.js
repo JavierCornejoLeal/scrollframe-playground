@@ -32,8 +32,10 @@ background:rgb(255 255 255/.94);color:#111;box-shadow:0 2px 12px rgb(0 0 0/.12);
 font:500 .8125rem/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 a{display:grid;flex:none;place-items:center;width:2rem;height:2rem;border-radius:.5rem;color:inherit}
 a:hover{background:#f2f2f2}
-label{display:flex;min-width:0;align-items:center;gap:.375rem;color:#555}
-select{min-width:0;max-width:8.5rem;min-height:2rem;padding:0 .25rem;border:1px solid #ccc;border-radius:.5rem;background:#fff;color:#111;
+label{position:relative;display:flex;min-width:0;align-items:center;gap:.375rem;color:#555}
+label::after{content:'';position:absolute;right:.55rem;width:.32rem;height:.32rem;pointer-events:none;
+border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+select{appearance:none;min-width:0;max-width:8.5rem;min-height:2rem;padding:0 1.45rem 0 .4rem;border:1px solid #ccc;border-radius:.5rem;background:#fff;color:#111;
 font:600 1rem/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 :focus-visible{outline:3px solid #1a73e8;outline-offset:2px}
 @media (min-width:40rem){nav{padding-right:.5rem}select{font-size:.875rem}}

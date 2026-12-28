@@ -14,7 +14,7 @@ Scrollframe. Aquí se comprueba que la herramienta funciona en cada integración
 
 La portada local abre con tres ejemplos de producto: un recorrido por una casa, una cerveza
 que se sirve y una hamburguesa que gira. Cada uno tiene su propio vídeo, textos y secuencia.
-Debajo, [las cinco integraciones](#probar-el-sitio-completo) conservan la misma secuencia compartida.
+Debajo, [las cinco integraciones](#probar-el-sitio-completo) permiten comparar los cuatro vídeos.
 La portada carga solo las tres imágenes de presentación, no los fotogramas de las páginas.
 
 | Demo | Framework | Paquete de Scrollframe | Carpeta |
@@ -25,9 +25,21 @@ La portada carga solo las tres imágenes de presentación, no los fotogramas de 
 | Angular | Angular | `@scrollframe/core` y `@scrollframe/element` (Web Component) | `demos/angular` |
 | Vue | Vue + Vite | `@scrollframe/core` y `@scrollframe/element` (Web Component) | `demos/vue` |
 
-Las cinco páginas muestran únicamente la secuencia generada con `@scrollframe/cli`. La versión
+Cada integración usa su propio reproductor de Scrollframe. La versión
 exacta de cada paquete está fijada en `demos/<demo>/package.json` (y la de la CLI en el
 `package.json` de la raíz), con su lockfile; la portada muestra la que usa cada demo.
+
+## Cambiar de vídeo o framework
+
+En cualquier demo, usá los dos selectores de la esquina superior derecha. Por ejemplo, en la preview:
+
+1. Abrí [la casa en React](http://127.0.0.1:8000/react/?video=house).
+2. En **Framework**, elegí **Vue**. Seguís viendo la casa.
+3. En **Video**, elegí **Burger**. Seguís en Vue, en `/vue/?video=burger`.
+
+La URL guarda la combinación. Podés copiarla, recargar o volver con Atrás. **Example** abre el
+producto con su diseño y sus textos. **Sample** vuelve a la muestra de la integración. Si falta
+`video` o el valor no es `house`, `beer` o `burger`, se reproduce el vídeo original.
 
 ## Requisitos
 
@@ -103,7 +115,13 @@ Vercel: la portada en `/` y cada demo en su subruta, compartiendo una sola secue
 exportación estática con `basePath`, sin cambiar las páginas. `npm run dev` no usa esas rutas:
 cada demo sigue en la raíz de su puerto.
 
-Los ejemplos enlazan a `/#frameworks`. Las demos muestran solo la secuencia.
+Los ejemplos también enlazan a `/#frameworks`. La barra se incorpora en `setup` a las copias del
+playground, no a las demos npm independientes. Si generaste medios después de `setup`, ejecutá
+`npm run clean` y `npm run setup` para que cada servidor de desarrollo pueda servirlos.
+
+Con la preview activa, ejecutá `node scripts/video-matrix.spec.mjs` para comprobar los vídeos y
+`node scripts/switcher.spec.mjs` para probar navegación e historial. Con los siete servidores de
+`npm run dev`, agregá `--dev` a cada comando.
 
 ### Regenerar y probar los ejemplos
 

@@ -17,6 +17,9 @@ try {
     for (const video of ['house', 'beer', 'burger', 'unknown']) {
       const prefix = video === 'unknown' ? '/sequence/' : '/examples/' + video + '/';
       await page.goto(route(name) + '?video=' + video);
+      await page.getByRole('combobox', { name: 'Framework' }).waitFor({ timeout: 5000 });
+      assert.equal(await page.getByLabel('Framework').inputValue(), name);
+      assert.equal(await page.getByLabel('Video').inputValue(), video === 'unknown' ? 'sample' : video);
       const canvas = page.locator('canvas').first();
       await canvas.waitFor({ state: 'visible' });
       await page.waitForFunction(prefix => Array.from(document.images).some(img =>
@@ -29,8 +32,11 @@ try {
           sample.getContext('2d').drawImage(canvas, 0, 0, 24, 24);
           return sample.toDataURL();
         };
-        window.firstFrame = window.frameSample();
+        window.blank = document.createElement('canvas');
+        window.blank.width = window.blank.height = 24;
       });
+      await page.waitForFunction(() => window.frameSample() !== window.blank.toDataURL());
+      await page.evaluate(() => { window.firstFrame = window.frameSample(); });
       await page.evaluate(() => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
       await page.waitForFunction(prefix =>
         performance.getEntriesByType('resource').some(r =>
