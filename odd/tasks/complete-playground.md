@@ -8,9 +8,9 @@ S3. «Autorizar que Actions cree PR en el repositorio» — «Cambiar el ajuste 
 
 ## Tasks
 T1 S1 | parent | b26ce54 done | integrate prior product and switcher commits with 0.9.0
-T2 S2 | worker | 6f10e61 + c8bd040 (independent preparation blocked) | stable npm release preparation and validation
-T3 S2 S3 | worker | in progress | scheduled tested update workflow and deployment
-T4 S1 S2 S3 | parent | pending | verification, single PR and preview
+T2 S2 | worker | 6f10e61 + c8bd040 + a9300ac done | stable npm release preparation and validation
+T3 S2 S3 | worker | blocked (not included in this PR) | scheduled tested update workflow and deployment
+T4 S1 | parent | a9300ac preview candidate | verification, single PR and preview
 
 ## Log
 L1. Pero una cosa esta solamente en la Preview no??
