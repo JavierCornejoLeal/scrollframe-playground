@@ -6,10 +6,8 @@
 #   update   run node scripts/scrollframe-update.mjs; it must print exactly unchanged or updated.
 #            Writes changed=true|false and base=<checked-out commit> to $GITHUB_OUTPUT and the diff
 #            to dist/scrollframe-update.patch. Runs without any write token.
-#   propose  apply the patch on BASE, commit it and push bot/scrollframe-update with a lease on the
-#            head it observed. An existing branch is reused only when a bot pull request proves it:
-#            the open one at that head, or a closed or merged one at that head (a stale branch).
-#            Opens a pull request with GITHUB_TOKEN when none is open; never approves. Writes pr=, sha=.
+#   propose  apply the patch on BASE and create bot/scrollframe-update-<run ID>.
+#            Never update another proposal. Write branch=, pr=, sha= only on success.
 #   merge    merge PR only if it is the open bot pull request at SHA, SHA (checked out in CANDIDATE,
 #            default candidate) has exactly one parent, BASE, and a valid change, and main is still
 #            BASE; then start ci.yml on main, since pushes made with GITHUB_TOKEN start no workflow.
@@ -74,65 +72,49 @@ $extra"
   out changed=true; out "base=$base"
 }
 
+proposal_branch() {
+  case ${GITHUB_RUN_ID:-} in ''|*[!0-9]*) fail 'Identificador de ejecución inválido.' ;; esac
+  branch=$branch-$GITHUB_RUN_ID
+}
+
 propose() {
   [ "$(git rev-parse HEAD)" = "${BASE:-}" ] || fail "La copia no está en BASE «${BASE:-}»."
   [ -s "$patch" ] || fail "Falta $patch."
   summary=$(git apply --summary "$patch") || fail "$patch no es un parche válido."
   [ -z "$summary" ] || fail "El parche crea, borra, renombra o cambia el modo de archivos: $summary"
   check_pairs 'El parche' "$(git apply --numstat "$patch" | cut -f3)"
-  prior=$(git ls-remote origin "refs/heads/$branch" | cut -f1) || fail "No se pudo leer $branch."
-  pulls=$($gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY%%/*}:$branch&state=all&per_page=100" \
-    --jq '.[] | "\(.number) \(.state) \(.head.sha) \(.user.login)"') || fail 'No se pudieron leer las pull requests.'
-  open=$(printf '%s\n' "$pulls" | grep ' open ')
-  pr=
-  if [ -n "$open" ]; then
-    [ "$(printf '%s\n' "$open" | wc -l)" -eq 1 ] &&
-      [ "${open#* open }" = "$prior $bot" ] ||
-      fail "La pull request abierta de $branch no es del bot o no está en su cabeza «$prior»: $open"
-    pr=${open%% *}
-  elif [ -n "$prior" ]; then
-    printf '%s\n' "$pulls" | grep -qxE "[0-9]+ closed $prior github-actions\[bot\]" ||
-      {
-        # An interrupted POST can leave an unowned ref. Never replace it: a new run gets
-        # a unique branch and its empty lease requires the remote ref not to exist.
-        case ${GITHUB_RUN_ID:-} in ''|*[!0-9]*) fail "No se puede recuperar $branch sin identificador de ejecución." ;; esac
-        branch=$branch-$GITHUB_RUN_ID
-        prior=
-        out "branch=$branch"
-      }
-  fi
+  proposal_branch
+  prior=$(git ls-remote --refs origin "refs/heads/$branch") || fail "No se pudo leer $branch."
+  [ -z "$prior" ] || fail 'Rama de propuesta ocupada.'
   git apply --index "$patch" || fail "No se pudo aplicar $patch."
   check_raw 'El commit' "$(git diff --cached --raw --no-renames)"
   git -c user.name="$bot" -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
     commit -q --no-verify -m 'chore: update Scrollframe' || fail 'No se pudo crear el commit.'
   sha=$(git rev-parse HEAD)
-  git push -q --force-with-lease="refs/heads/$branch:$prior" origin "HEAD:refs/heads/$branch" ||
-    fail "$branch cambió desde $prior; no se sobrescribe."
-  if [ -z "$pr" ]; then
-    pr=$($gh api -X POST "repos/$GITHUB_REPOSITORY/pulls" -f title='chore: update Scrollframe' \
-      -f head="$branch" -f base=main -f body="Actualización diaria de Scrollframe sobre $BASE. \
+  git push -q --force-with-lease="refs/heads/$branch:" origin "HEAD:refs/heads/$branch" ||
+    fail "No se pudo crear $branch; no se sobrescribe."
+  pr=$($gh api -X POST "repos/$GITHUB_REPOSITORY/pulls" -f title='chore: update Scrollframe' \
+    -f head="$branch" -f base=main -f body="Actualización diaria de Scrollframe sobre $BASE. \
 Se fusiona sola solo si compila y pasa las pruebas de navegación; nunca se aprueba sola." --jq .number) &&
-      [ -n "$pr" ] || {
-        # The POST may have succeeded despite a lost response. Never delete an open PR's head.
-        count=$($gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY%%/*}:$branch&state=open" --jq length) ||
-          fail 'No se pudo confirmar la creación de la pull request.'
-        if [ "$count" = 0 ]; then
-          git push -q --force-with-lease="refs/heads/$branch:$sha" origin ":refs/heads/$branch" ||
-            fail 'No se pudo retirar la rama de la propuesta fallida.'
-        fi
-        fail 'No se pudo abrir la pull request.'
-      }
-  fi
+    [ -n "$pr" ] || {
+      # The POST may have succeeded despite a lost response. Never delete an open PR's head.
+      count=$($gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY%%/*}:$branch&state=open" --jq length) ||
+        fail 'No se pudo confirmar la creación de la pull request.'
+      if [ "$count" = 0 ]; then
+        git push -q --force-with-lease="refs/heads/$branch:$sha" origin ":refs/heads/$branch" ||
+          fail 'No se pudo retirar la rama de la propuesta fallida.'
+      fi
+      fail 'No se pudo abrir la pull request.'
+    }
+  out "branch=$branch"
   echo "Pull request #$pr con $sha."
   out "pr=$pr"; out "sha=$sha"
 }
 
 merge() {
   repo=repos/$GITHUB_REPOSITORY
-  if [ -n "${PROPOSAL:-}" ]; then
-    [ "$PROPOSAL" = "$branch-$GITHUB_RUN_ID" ] || fail 'Rama de recuperación inesperada.'
-    branch=$PROPOSAL
-  fi
+  proposal_branch
+  [ "${PROPOSAL:-}" = "$branch" ] || fail 'Rama de propuesta inesperada.'
   info=$($gh api "$repo/pulls/$PR" \
     --jq '[.state, .merged, .head.sha, .head.ref, .head.repo.full_name, .base.ref, .user.login] | @tsv') ||
     fail "No se pudo leer la pull request #$PR."
@@ -158,25 +140,33 @@ merge() {
       any(.parameters.required_status_checks[]; .context == \"$check\" and .integration_id == 15368))") ||
       fail 'No se pudo verificar la protección de main.'
     [ "$strict" = true ] || fail 'Falta el control obligatorio de rama actualizada en main.'
-    # The merge endpoint pins the head but not the target. GitHub rejects merge
-    # commits on every other branch. Never retry with squash or rebase.
-    # Read-only callers cannot see bypass_actors: pin the admin-audited revision.
-    guard_error='No se pudo garantizar el historial lineal fuera de main.'
-    rule=$($gh api "$repo/rulesets/30796980") || fail "$guard_error"
+    # GitHub enforces these at PUT: no merge commits on ordinary branches,
+    # no updates at all on proposal branches. Never retry with squash/rebase.
+    guard_error='No se pudo garantizar el destino de la integración.'
+    linear=$($gh api "$repo/rulesets/30796980") || fail "$guard_error"
+    immutable=$($gh api "$repo/rulesets/30811985") || fail "$guard_error"
     node -e '
-      const r = JSON.parse(process.argv[1]);
-      const refs = r.conditions?.ref_name;
-      const bypass = r.bypass_actors;
-      const valid = r.id === 30796980 && r.target === "branch" && r.enforcement === "active" &&
-        Date.parse(r.updated_at) === Date.parse("2026-12-29T13:33:20.472Z") &&
-        Object.keys(r.conditions ?? {}).length === 1 &&
-        JSON.stringify(refs?.include) === JSON.stringify(["~ALL"]) &&
-        JSON.stringify(refs?.exclude) === JSON.stringify(["refs/heads/main"]) &&
-        r.rules?.some(rule => rule.type === "required_linear_history") &&
-        (bypass === undefined || (bypass?.length === 1 && bypass[0].actor_type === "RepositoryRole" &&
-          bypass[0].actor_id === 5 && bypass[0].bypass_mode === "always"));
-      if (!valid) process.exit(1);
-    ' "$rule" || fail "$guard_error"
+      const proposals = "refs/heads/bot/scrollframe-update-*";
+      const admin = 5; // GitHub RepositoryRole: administrator
+      function audited(rule, id, revision, include, exclude, type) {
+        const refs = rule.conditions?.ref_name;
+        const bypass = rule.bypass_actors;
+        // GitHub hides bypasses from readers. Pin the admin-audited revision.
+        return rule.id === id && rule.target === "branch" && rule.enforcement === "active" &&
+          Date.parse(rule.updated_at) === Date.parse(revision) &&
+          Object.keys(rule.conditions ?? {}).length === 1 &&
+          JSON.stringify(refs?.include) === JSON.stringify(include) &&
+          JSON.stringify(refs?.exclude) === JSON.stringify(exclude) &&
+          rule.rules?.some(r => r.type === type && !r.parameters?.update_allows_fetch_and_merge) &&
+          (bypass === undefined || (bypass?.length === 1 && bypass[0].actor_type === "RepositoryRole" &&
+            bypass[0].actor_id === admin && bypass[0].bypass_mode === "always"));
+      }
+      const linear = audited(JSON.parse(process.argv[1]), 30796980, "2026-12-29T17:05:17.786Z",
+        ["~ALL"], ["refs/heads/main", proposals], "required_linear_history");
+      const immutable = audited(JSON.parse(process.argv[2]), 30811985, "2026-12-29T17:04:57.866Z",
+        [proposals], [], "update");
+      if (!linear || !immutable) process.exit(1);
+    ' "$linear" "$immutable" || fail "$guard_error"
     $gh api -X POST "$repo/check-runs" -f name="$check" -f head_sha="$SHA" -f status=completed \
       -f conclusion=success --silent || fail 'No se pudo registrar la validación del candidato.'
     merged=$($gh api -X PUT "$repo/pulls/$PR/merge" -f sha="$SHA" -f merge_method=merge \

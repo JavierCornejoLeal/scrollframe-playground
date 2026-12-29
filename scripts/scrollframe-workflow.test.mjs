@@ -135,7 +135,7 @@ function run(dir, command, env = {}, responses = []) {
   writeFileSync(join(dir, 'gh-output'), '');
   rmSync(join(dir, 'gh-calls'), { force: true });
   const result = spawnSync(join(dir, 'scripts/scrollframe-pr.sh'), [command].flat(), { cwd: dir, encoding: 'utf8',
-    env: { ...process.env, GITHUB_RUN_ID: '', GITHUB_OUTPUT: join(dir, 'gh-output'), GITHUB_REPOSITORY: 'owner/repo',
+    env: { ...process.env, GITHUB_RUN_ID: '123', GITHUB_OUTPUT: join(dir, 'gh-output'), GITHUB_REPOSITORY: 'owner/repo',
       GH_BIN: `node ${join(dir, 'gh-stub.mjs')}`, ...env } });
   const calls = existsSync(join(dir, 'gh-calls'))
     ? readFileSync(join(dir, 'gh-calls'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line).join(' ')) : [];
@@ -195,57 +195,34 @@ function prepared(t, files = cli) {
   repo.git('checkout', '-q', '--', '.');
   return repo;
 }
-const list = 'api repos/owner/repo/pulls\\?head=owner:bot/scrollframe-update&state=all&per_page=100';
-const ref = 'refs/heads/bot/scrollframe-update';
+const ref = 'refs/heads/bot/scrollframe-update-123';
 const pushBase = repo => repo.git('push', '-q', 'origin', `${repo.base}:${ref}`);
 
 test('propose commits the CLI-only patch on base, creates the bot branch and opens one pull request', t => {
   const { dir, git, remote, base } = prepared(t);
-  const result = run(dir, 'propose', { BASE: base }, [[list, ''], ['-X POST repos/owner/repo/pulls ', '7\n']]);
+  const result = run(dir, 'propose', { BASE: base }, [['-X POST repos/owner/repo/pulls ', '7\n']]);
   assert.equal(result.status, 0, result.stderr);
   const sha = git('rev-parse', 'HEAD');
-  assert.equal(result.output, `pr=7\nsha=${sha}\n`);
+  assert.equal(result.output, `branch=bot/scrollframe-update-123\npr=7\nsha=${sha}\n`);
   assert.equal(remote(ref), sha);
   assert.equal(git('rev-list', '--parents', '-n', '1', sha), `${sha} ${base}`);
   assert.deepEqual(git('diff', '--name-only', base, sha).split('\n').sort(), [...cli].sort());
-  assert.match(result.calls[1], /^api -X POST repos\/owner\/repo\/pulls -f title=chore: update Scrollframe -f head=bot\/scrollframe-update -f base=main /);
+  assert.match(result.calls[0], /^api -X POST repos\/owner\/repo\/pulls -f title=chore: update Scrollframe -f head=bot\/scrollframe-update-123 -f base=main /);
 });
 
-test('propose reuses the open bot pull request and replaces a stale merged bot branch', t => {
-  for (const [state, created] of [['open', false], ['closed', true]]) {
-    const repo = prepared(t);
-    pushBase(repo);
-    const result = run(repo.dir, 'propose', { BASE: repo.base },
-      [[list, `5 ${state} ${repo.base} github-actions[bot]\n`], ['-X POST', '8\n']]);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.output, `pr=${created ? 8 : 5}\nsha=${repo.git('rev-parse', 'HEAD')}\n`);
-    assert.equal(repo.remote(ref), repo.git('rev-parse', 'HEAD'));
-    assert.equal(result.calls.some(call => call.includes('POST')), created);
+test('propose rejects missing identifiers and occupied single-use refs without opening a PR', t => {
+  const c = prepared(t);
+  pushBase(c);
+  for (const id of ['', '../main', '123']) {
+    const r = run(c.dir, 'propose', { BASE: c.base, GITHUB_RUN_ID: id });
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, '');
+    assert.equal(r.stderr, id === '123' ? 'Rama de propuesta ocupada.\n' : 'Identificador de ejecución inválido.\n');
+    assert.equal(r.output, '');
+    assert.deepEqual(r.calls, []);
+    assert.equal(c.remote(ref), c.base);
+    assert.equal(c.git('rev-parse', 'HEAD'), c.base);
   }
-});
-
-test('propose never overwrites a bot branch it cannot prove or that moved', t => {
-  const other = 'f'.repeat(40);
-  for (const [name, answer] of [['unproven', ''], ['human', 'open BASE someone'],
-    ['moved', `open ${other} github-actions[bot]`], ['old', `closed ${other} github-actions[bot]`]]) {
-    const repo = prepared(t);
-    pushBase(repo);
-    const result = run(repo.dir, 'propose', { BASE: repo.base },
-      [[list, answer && `5 ${answer.replace('BASE', repo.base)}\n`]]);
-    assert.equal(result.status, 1, name);
-    assert.equal(result.output, '');
-    assert.equal(repo.remote(ref), repo.base, name);
-    assert.equal(repo.git('rev-parse', 'HEAD'), repo.base, name);
-    assert.ok(!result.calls.some(call => call.includes('POST')), name);
-  }
-  // Someone creates the branch after the script read it: the lease refuses the push.
-  const repo = prepared(t);
-  const race = run(repo.dir, 'propose', { BASE: repo.base },
-    [[list, '', 0, ['-C', repo.dir, 'push', '-q', 'origin', `${repo.base}:${ref}`]]]);
-  assert.equal(race.status, 1);
-  assert.match(race.stderr, /cambió desde ; no se sobrescribe/);
-  assert.equal(repo.remote(ref), repo.base);
-  assert.ok(!race.calls.some(call => call.includes('POST')));
 });
 
 test('propose refuses an out-of-scope, unpaired or mode-changing patch before any request', t => {
@@ -259,7 +236,7 @@ test('propose refuses an out-of-scope, unpaired or mode-changing patch before an
   for (const text of [good.replace(/examples\/package\.json/g, 'examples/other.json'),
     good.replace(/examples\/package-lock\.json/g, 'examples/package-lock.jsonx'), mode]) {
     writeFileSync(patch, text);
-    const result = run(repo.dir, 'propose', { BASE: repo.base }, [[list, '']]);
+    const result = run(repo.dir, 'propose', { BASE: repo.base });
     assert.equal(result.status, 1, result.stderr);
     assert.equal(repo.git('status', '--porcelain'), '');
     assert.deepEqual(result.calls, []);
@@ -280,23 +257,29 @@ function candidateCommit(t, { files = cli, exec = false, parents = 1 } = {}) {
   repo.git('push', '-q', 'origin', `${sha}:${ref}`);
   return { ...repo, sha };
 }
+const immutable = {
+  id: 30811985, updated_at: '2026-12-29T17:04:57.866Z', target: 'branch', enforcement: 'active',
+  conditions: { ref_name: { include: ['refs/heads/bot/scrollframe-update-*'], exclude: [] } },
+  rules: [{ type: 'update' }],
+};
 const guard = {
-  id: 30796980, updated_at: '2026-12-29T13:33:20.472Z', target: 'branch', enforcement: 'active',
-  conditions: { ref_name: { include: ['~ALL'], exclude: ['refs/heads/main'] } },
+  id: 30796980, updated_at: '2026-12-29T17:05:17.786Z', target: 'branch', enforcement: 'active',
+  conditions: { ref_name: { include: ['~ALL'], exclude: ['refs/heads/main', 'refs/heads/bot/scrollframe-update-*'] } },
   rules: [{ type: 'required_linear_history' }],
 };
 const answers = ({ sha, base }, overrides = {}, main = base) => [
   ['^api repos/owner/repo/pulls/7 ', Object.values({ state: 'open', merged: 'false', head: sha,
-    ref: 'bot/scrollframe-update', repo: 'owner/repo', base: 'main', user: 'github-actions[bot]', ...overrides }).join('\t') + '\n'],
+    ref: 'bot/scrollframe-update-123', repo: 'owner/repo', base: 'main', user: 'github-actions[bot]', ...overrides }).join('\t') + '\n'],
   ['^api repos/owner/repo/git/ref/heads/main ', `${main}\n`],
   [`^api repos/owner/repo/commits/${sha} `, base],
   ['rules/branches/main', 'true'],
   ['-X PUT repos/owner/repo/pulls/7/merge', 'merged-sha'],
   ['commits/merged-sha ', base + ' ' + sha],
   ['rulesets/30796980', JSON.stringify(guard)],
+  ['rulesets/30811985', JSON.stringify(immutable)],
   ['merge_commit_sha', 'merged-sha'],
 ];
-const merging = c => ({ PR: '7', SHA: c.sha, BASE: c.base, CANDIDATE: c.dir });
+const merging = c => ({ PROPOSAL: 'bot/scrollframe-update-123', PR: '7', SHA: c.sha, BASE: c.base, CANDIDATE: c.dir });
 const dispatch = 'workflow run ci.yml --repo owner/repo --ref main';
 
 test('merge merges the tested CLI-only head on the unchanged base and starts CI on main', t => {
@@ -359,6 +342,22 @@ test('retarget at PUT cannot merge into a different branch or dispatch deploymen
   assert.equal(c.remote(ref), c.sha);
 });
 
+test('merge requires immutable proposals and an exact run match before authorizing a merge', t => {
+  const c = candidateCommit(t);
+  for (const [proposal, change] of [['bot/scrollframe-update-124', {}], ['bot/scrollframe-update-123', { rules: [] }],
+    ['bot/scrollframe-update-123', { enforcement: 'disabled' }]]) {
+    const data = answers(c);
+    data.unshift(['rulesets/30811985', JSON.stringify({ ...immutable, ...change })]);
+    const r = run(c.dir, 'merge', { ...merging(c), PROPOSAL: proposal }, data);
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, '');
+    assert.equal(r.stderr, proposal.endsWith('124') ? 'Rama de propuesta inesperada.\n' : 'No se pudo garantizar el destino de la integración.\n');
+    assert.ok(!r.calls.some(call => /check-runs|-X PUT|workflow run/.test(call)));
+    assert.equal(c.remote(ref), c.sha);
+    assert.equal(c.remote('refs/heads/main'), c.base);
+  }
+});
+
 test('merge requires the audited linear-history rule on every other branch before posting success', t => {
   const c = candidateCommit(t);
   for (const change of [null, { enforcement: 'disabled' }, { updated_at: '2026-12-29T13:33:21Z' },
@@ -369,7 +368,7 @@ test('merge requires the audited linear-history rule on every other branch befor
     const r = run(c.dir, 'merge', merging(c), data);
     assert.equal(r.status, 1);
     assert.equal(r.stdout, '');
-    assert.equal(r.stderr, 'No se pudo garantizar el historial lineal fuera de main.\n');
+    assert.equal(r.stderr, 'No se pudo garantizar el destino de la integración.\n');
     assert.ok(!r.calls.some(call => /check-runs|-X PUT|workflow run/.test(call)));
     assert.equal(c.remote('refs/heads/main'), c.base);
     assert.equal(c.remote(ref), c.sha);
@@ -404,11 +403,11 @@ test('no integration without strict main protection or dispatch on unexpected me
 test('an orphaned proposal is left untouched and retried on a fresh branch', t => {
   const c = prepared(t);
   pushBase(c);
-  const retry = run(c.dir, 'propose', { BASE: c.base, GITHUB_RUN_ID: '123' }, [[list, ''], ['-X POST', '8']]);
+  const retry = run(c.dir, 'propose', { BASE: c.base, GITHUB_RUN_ID: '124' }, [['-X POST', '8']]);
   assert.equal(retry.status, 0, retry.stderr);
   assert.equal(c.remote(ref), c.base);
-  assert.equal(c.remote(ref + '-123'), c.git('rev-parse', 'HEAD'));
-  assert.match(retry.output, /branch=bot\/scrollframe-update-123/);
+  assert.equal(c.remote(ref.replace('123', '124')), c.git('rev-parse', 'HEAD'));
+  assert.match(retry.output, /branch=bot\/scrollframe-update-124/);
 });
 
 test('rejects extra arguments before any GitHub call', t => {
@@ -421,11 +420,11 @@ test('rejects extra arguments before any GitHub call', t => {
 
 test('failed PR creation cleans up only its own branch and permits a retry', t => {
   const c = prepared(t);
-  const failed = run(c.dir, 'propose', { BASE: c.base }, [[list, ''], ['-X POST', '', 1], ['state=open', '0']]);
+  const failed = run(c.dir, 'propose', { BASE: c.base }, [['-X POST', '', 1], ['state=open', '0']]);
   assert.equal(failed.status, 1);
   assert.equal(c.remote(ref), '');
   c.git('checkout', '-q', c.base);
-  const next = run(c.dir, 'propose', { BASE: c.base }, [[list, ''], ['-X POST', '8']]);
+  const next = run(c.dir, 'propose', { BASE: c.base }, [['-X POST', '8']]);
   assert.equal(next.status, 0, next.stderr);
   assert.equal(c.remote(ref), c.git('rev-parse', 'HEAD'));
 });

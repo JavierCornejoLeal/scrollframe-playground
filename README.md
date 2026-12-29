@@ -239,9 +239,12 @@ simulada, sin red ni cuenta.
 
 [El flujo de actualizaciones](.github/workflows/scrollframe-update.yml) consulta npm cada día una vez integrado en `main`.
 
-**Destino del merge.** GitHub comprueba el SHA de origen, pero no admite fijar la rama de destino al fusionar una PR. Por eso el bot solo solicita un commit de merge. La regla 30796980 exige historial lineal en todas las ramas salvo `main`: si se cambia el destino, GitHub rechaza ese método. Solo los administradores del repositorio están exentos; nunca Actions. Para otras ramas, usá squash o rebase.
+**Destino del merge.** GitHub comprueba el SHA de origen, pero no admite fijar la rama de destino al fusionar una PR. Por eso el bot solo solicita un commit de merge. La regla 30796980 exige historial lineal en todas las ramas salvo `main` y `bot/scrollframe-update-*`. Para estas últimas, la regla 30811985 permite crearlas pero impide actualizarlas. Así GitHub puede aceptar la historia heredada de `main` al crear la propuesta, pero rechaza un merge redirigido. Solo los administradores del repositorio están exentos; nunca Actions.
 
-Si aparece «No se pudo garantizar el historial lineal fuera de main.», revisá la regla con permisos de administración. GitHub oculta las excepciones a los lectores; el script exige la revisión auditada (`updated_at`). Si cambia, verificá el alcance y las excepciones antes de actualizar la fecha en `scripts/scrollframe-pr.sh` y su prueba. No cambies la regla durante una ejecución.
+Cada ejecución crea `bot/scrollframe-update-<id de ejecución>` sin reemplazar ramas anteriores. Si la rama está ocupada, iniciá una ejecución nueva. Si una propuesta falla, puede quedar abierta: revisá las anteriores antes de cerrarlas. Si el merge terminó y falló el despliegue, comprobá `main` y reintentá el job de integración fallido. Una ejecución diaria sin novedades no recupera el despliegue.
+
+Si aparece «No se pudo garantizar el destino de la integración.», revisá ambas reglas con permisos de administración. GitHub oculta las excepciones a los lectores; el script exige las revisiones auditadas (`updated_at`). Si cambian, verificá el alcance y las excepciones antes de actualizar las fechas en `scripts/scrollframe-pr.sh` y su prueba. No cambies las reglas durante una ejecución.
+
 También podés ejecutarlo desde **Actions** en `main`. Si no hay novedades, no abre ninguna PR.
 Si hay versiones estables nuevas, reúne los cambios de CLI, core, React y Element en una PR,
 con versiones exactas y lockfiles para la raíz, las cinco demos y los ejemplos.

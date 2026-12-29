@@ -6,11 +6,12 @@ S1. «Sí, abrir una PR completa contra main (recomendado)» — «Casa, cerveza
 S2. «Actualizar y publicar si pasan las pruebas» — «Preparar una PR automática, validar compilación y navegación, y habilitar la integración automática si las reglas de GitHub lo permiten. Si falla, avisar sin publicar.»
 S3. «Autorizar que Actions cree PR en el repositorio» — «Cambiar el ajuste conjunto “crear y aprobar PR”. El flujo usará solo creación, nunca autoaprobación. Fusionará únicamente actualizaciones verificadas de Scrollframe y lanzará el despliegue.»
 S4. «Sí, con excepción solo para administradores» — «Vos podés seguir haciendo merges como administrador. Actions y los demás colaboradores necesitarán squash o rebase fuera de main. El bot usará exclusivamente merge commit.»
+S5. «Sí, ramas de un solo uso (recomendado)» — «Solo en bot/scrollframe-update-*, sustituir el historial lineal por una regla que permite crear la rama pero prohíbe actualizarla salvo a administradores. Así el bot no puede fusionar ahí ni sobrescribir commits.»
 
 ## Tasks
 T1 S1 | parent | b26ce54 done | integrate prior product and switcher commits with 0.9.0
 T2 S2 | worker | 6f10e61 + c8bd040 + a9300ac done | stable npm release preparation and validation
-T3 S2 S3 S4 | parent | 20b2ffb verified, standalone PR pending | scheduled tested update workflow and deployment
+T3 S2 S3 S4 S5 | parent | 6ab4585, single-use fix in progress | scheduled tested update workflow and deployment
 T4 S1 S2 S3 | parent | PR #50 a5076f3 done | verification, single PR and preview
 
 ## Log
@@ -33,3 +34,5 @@ L12. «Pues sigamos con eso que estaria bien solucionarlo sinceramente». «Sí,
 L13. New candidate: validate server-side linear history guard and exact merge method, not another PR lookup.
 L14. d364146..20b2ffb: native approval review-25c7eff800a73b25; 215/215, ShellCheck, independent 23/23 + seven guard cases. Public and admin read-only GitHub data accepted. No live merge or dispatch. Keep PR #50 unmerged.
 L15. «Incluirla en la PR #50 (recomendado)». GitHub now reports #50 merged at e321049 (identical tree to a5076f3). User: «Sí, abrir una PR independiente sin fusionarla».
+L16. Standalone slice e321049..6ab4585 PR #51, 215/215, 30/30 independent, CI 52536310658 passed. GitHub caught inherited #50 merge when creating branch.
+L17. «Sí, ramas de un solo uso (recomendado)».

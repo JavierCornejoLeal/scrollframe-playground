@@ -39,6 +39,7 @@ En cada tarea o actualización, revisá la lista de la sección correspondiente 
 | 2026-12-29 | Preview | [PR #50](https://github.com/JavierCornejoLeal/scrollframe-playground/pull/50) integrada en `e321049`. CI 52491014489 y Vercel correctos. Ratón de WebKit local desplazado incluso en una página vacía; toque y teclado correctos a 320/1280 px. | Falta dispositivo físico. |
 | 2026-12-29 | Protección del destino | La API de PR no fija destino. Regla 30796980 activa fuera de main, excepción solo para administradores. Se mantiene la 30780399 en main. El bot exige la revisión auditada y solo pide commits de merge. | Carrera simulada en local; falta integración real y despliegue. |
 | 2026-12-29 | Actualizador independiente | `20b2ffb` verificado: 215 pruebas, ShellCheck, 23 pruebas independientes del flujo y siete variantes de la protección. La PR nueva conserva el comparador de `main`. | La programación diaria solo se activa tras integrar el flujo en `main`. Verificar la primera actualización real y el despliegue. |
+| 2026-12-29 | PR #51 | CI 52536310658 aprobada, pero GitHub detectó el merge heredado de #50 al crear la rama. Se activó 30811985 antes de excluir `bot/scrollframe-update-*` de 30796980. El bot crea una rama por ejecución y nunca la actualiza. | Reglas verificadas en la API pública y administrativa. Falta observar la primera propuesta real. |
 
 ## Flujo de trabajo
 

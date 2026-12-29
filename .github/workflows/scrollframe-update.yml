@@ -1,9 +1,9 @@
 name: Scrollframe update
 
 # Every day (and by hand) from main: update Scrollframe in any of the seven package.json/lock pairs, open
-# or refresh one bot pull request, test that exact commit like ci.yml and merge it only if it
+# a fresh single-use bot pull request, test that exact commit like ci.yml and merge it only if it
 # passed and nothing moved; then start ci.yml on main, which deploys. Any failure fails the run,
-# so GitHub notifies it and nothing is merged. Only jobs without a write token run npm or the new
+# including dispatch failures after a successful merge. Only jobs without a write token run npm or the new
 # dependencies; the write jobs run scripts/scrollframe-pr.sh from the trusted base commit.
 on:
   schedule:
