@@ -21,7 +21,9 @@ for (const engine of dev ? [chromium] : [chromium, firefox, webkit]) {
       const framework = page.getByRole('combobox', { name: 'Framework' });
       const video = page.getByRole('combobox', { name: 'Video' });
       async function check(name, slug) {
-        await page.waitForURL(route(name, slug));
+        // Back/forward cache restores need not fire a new load event. Wait for the
+        // destination, then verify its actual controls, layout and loaded poster below.
+        await page.waitForURL(route(name, slug), { waitUntil: 'commit' });
         await framework.waitFor();
         assert.equal(await framework.inputValue(), name);
         assert.equal(await video.inputValue(), slug);
@@ -45,9 +47,9 @@ for (const engine of dev ? [chromium] : [chromium, firefox, webkit]) {
       await check('vue', 'burger');
       await page.reload();
       await check('vue', 'burger');
-      await page.goBack();
+      await page.goBack({ waitUntil: 'commit' });
       await check('vue', 'house');
-      await page.goForward();
+      await page.goForward({ waitUntil: 'commit' });
       await check('vue', 'burger');
       await framework.selectOption('example');
       await check('example', 'burger');
