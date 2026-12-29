@@ -1,6 +1,6 @@
 // Structural check of the GitHub Actions workflow: on every pull request it installs, builds
-// and tests the five demos with the stable npm versions pinned in the lockfiles, then runs the
-// browser smoke check against npm run preview. Job deploy then uploads the same build to Vercel
+// and tests the five demos and the three examples with the stable npm versions pinned in the
+// lockfiles, then runs the browser checks against npm run preview. Job deploy then uploads the same build to Vercel
 // with scripts/vercel-deploy.sh: a preview per pull request, production from main.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,8 +18,9 @@ test('runs on every pull request, on pushes to main and by hand', () => {
 });
 
 test('installs, generates, prepares, builds and tests in order', () => {
-  const expected = ['npm ci --ignore-scripts', 'npm test', 'npm run frames', 'npm run setup',
-    'npm run build', 'npx playwright install --with-deps chromium',
+  const expected = ['npm ci --ignore-scripts', 'npm ci --prefix examples --ignore-scripts', 'npm test',
+    'npm run frames', 'npm run media --prefix examples', 'npm run setup', 'npm run build',
+    'npx playwright install --with-deps chromium firefox webkit',
     'node --test scripts/smoke.spec.mjs', 'scripts/ci-smoke.sh'];
   const positions = expected.map(position);
   expected.forEach((step, index) => assert.notEqual(positions[index], -1, `missing step: ${step}`));
@@ -32,6 +33,45 @@ test('uses the stable npm versions pinned in the lockfiles', () => {
   }
   assert.equal(steps.find(step => step.with?.['node-version'])?.with['node-version'], 24);
   assert.ok(runs.includes('npm install -g npm@12.2.0'));
+  const setup = steps.find(step => step.with?.['node-version']);
+  assert.equal(setup.with['cache-dependency-path'].trim().split('\n').join(' '),
+    'package-lock.json demos/*/package-lock.json examples/package-lock.json');
+});
+
+// Generating the three examples takes minutes, so their frames are cached; the pages are always rebuilt.
+test('caches the example frames by media.sh and the examples lockfile and only generates them on a miss', () => {
+  // Full quality, 2560 px sets included: bump the version to drop frames cached with other settings.
+  const key = "examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}";
+  const miss = "steps.examples-media.outputs.cache-hit != 'true'";
+  const index = match => steps.findIndex(match);
+  const restore = index(step => step.uses?.startsWith('actions/cache/restore@'));
+  const media = index(step => step.run?.trim() === 'npm run media --prefix examples');
+  const save = index(step => step.uses?.startsWith('actions/cache/save@'));
+  const install = index(step => step.run?.trim() === 'npm ci --prefix examples --ignore-scripts');
+  const build = index(step => step.run?.trim() === 'npm run build');
+  assert.deepEqual([install, restore, media, save, build].sort((a, b) => a - b), [install, restore, media, save, build]);
+  assert.ok(install !== -1 && restore !== -1);
+  assert.equal(steps[restore].id, 'examples-media');
+  assert.deepEqual(steps[restore].with, { path: 'examples/public', key });
+  assert.equal(steps[media].env, undefined);
+  assert.ok(!JSON.stringify(workflow).includes('SKIP_LARGE'));
+  assert.equal(steps[media].if, miss);
+  assert.equal(steps[save].if, miss);
+  assert.deepEqual(steps[save].with, { path: 'examples/public', key });
+  assert.equal(steps[build].if, undefined);
+});
+
+test('builds the site with its public address for link previews', () => {
+  const build = steps.find(step => step.run?.trim() === 'npm run build');
+  assert.deepEqual(build.env, { SITE_URL: 'https://scrollframe-playground.vercel.app' });
+});
+
+// examples/test/pages.mjs opens Chromium, Firefox and WebKit with the Playwright of examples/.
+test('installs the three browsers for the Playwright version both lockfiles pin', () => {
+  const lock = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'))
+    .packages['node_modules/playwright'].version;
+  assert.equal(lock('examples/package-lock.json'), lock('package-lock.json'));
+  assert.ok(runs.includes('npx playwright install --with-deps chromium firefox webkit'));
 });
 
 test('reads repository contents only', () => {
@@ -42,7 +82,7 @@ test('pins every action to a full commit SHA', () => {
   const actions = Object.values(workflow.jobs).flatMap(job => job.steps)
     .filter(step => step.uses).map(step => step.uses);
   assert.ok(actions.length > 0);
-  for (const action of actions) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/, action);
+  for (const action of actions) assert.match(action, /^[\w-]+\/[\w-]+(\/[\w-]+)?@[0-9a-f]{40}$/, action);
 });
 
 test('cancels superseded pull request runs only and gives every push and manual run its own group', () => {
@@ -70,7 +110,9 @@ test('deploys after demos and skips pull requests from forks and from Dependabot
   assert.equal(deploy.needs, 'demos');
   assert.equal(deploy.if, "github.event_name != 'pull_request' || " +
     '(github.event.pull_request.head.repo.full_name == github.repository && ' +
-    "github.event.pull_request.user.login != 'dependabot[bot]')");
+    "github.event.pull_request.user.login != 'dependabot[bot]' && " +
+    "github.event.pull_request.user.login != 'github-actions[bot]')");
+  assert.equal(runsFor(deploy.if, { event: 'pull_request', author: 'github-actions[bot]' }), false);
 });
 
 // Evaluates the job condition for one event, with the subset of GitHub expressions it uses.

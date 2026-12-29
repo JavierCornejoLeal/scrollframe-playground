@@ -6,7 +6,8 @@ import { parse } from 'yaml';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const config = parse(read('.github/dependabot.yml'));
-const DIRECTORIES = ['/', '/demos/html', '/demos/react', '/demos/next', '/demos/angular', '/demos/vue'];
+const DIRECTORIES = ['/', '/demos/html', '/demos/react', '/demos/next', '/demos/angular', '/demos/vue',
+  '/examples'];
 const PACKAGES = ['@scrollframe/cli', '@scrollframe/core', '@scrollframe/element', '@scrollframe/react'];
 const manifest = dir => JSON.parse(read(`${dir === '/' ? '' : dir.slice(1) + '/'}package.json`));
 const direct = pkg => ({ ...pkg.dependencies, ...pkg.devDependencies });
@@ -23,7 +24,7 @@ test('uses Dependabot configuration version 2 with a single npm entry', () => {
 
 const npm = config.updates[0];
 
-test('checks the root and the five demos every day', () => {
+test('checks the root, the five demos and the examples every day', () => {
   assert.deepEqual(npm.directories, DIRECTORIES);
   assert.equal(npm.directory, undefined);
   assert.equal(npm.schedule.interval, 'daily');
@@ -31,7 +32,7 @@ test('checks the root and the five demos every day', () => {
 
 test('only updates the four direct Scrollframe packages', () => {
   assert.deepEqual(npm.allow, PACKAGES.map(name => ({ 'dependency-name': name, 'dependency-type': 'direct' })));
-  // Every Scrollframe dependency in the six directories is covered, and nothing else is.
+  // Every Scrollframe dependency in the seven directories is covered, and nothing else is.
   const used = new Set(DIRECTORIES.flatMap(dir => Object.keys(direct(manifest(dir)))
     .filter(name => name.startsWith('@scrollframe/'))));
   assert.deepEqual([...used].sort(), PACKAGES);
@@ -58,6 +59,20 @@ test('groups each Scrollframe dependency across all directories that consume it'
   assert.equal(group['dependency-type'], undefined);
   assert.equal(group['update-types'], undefined);
   for (const name of PACKAGES) assert.ok(group.patterns.some(pattern => matches(pattern, name)), name);
+});
+
+// One release pull request moves the examples together with the demos and the root CLI.
+test('pins the examples to the same Scrollframe versions as the other directories', () => {
+  const versions = {};
+  for (const dir of DIRECTORIES) {
+    for (const [name, version] of Object.entries(direct(manifest(dir)))) {
+      if (!PACKAGES.includes(name)) continue;
+      versions[name] ??= version;
+      assert.equal(version, versions[name], `${dir} ${name}`);
+    }
+  }
+  assert.deepEqual(Object.keys(direct(manifest('/examples'))).filter(name => PACKAGES.includes(name)).sort(),
+    ['@scrollframe/cli', '@scrollframe/core', '@scrollframe/element']);
 });
 
 test('never runs package scripts, opens pull requests against another branch or uses registries', () => {
