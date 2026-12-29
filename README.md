@@ -180,8 +180,9 @@ Las pruebas del propio comando abren Chromium sobre páginas de ejemplo, así qu
 node --test scripts/smoke.spec.mjs
 ```
 
-`scripts/ci-smoke.sh` hace las dos cosas en una terminal: levanta `npm run preview`, espera a que
-responda, ejecuta `npm run smoke` y las pruebas de los ejemplos en los tres navegadores, y detiene el servidor. Requiere `npm run build` y el puerto 8000
+`scripts/ci-smoke.sh` levanta `npm run preview` y espera a que responda. Ejecuta `npm run smoke`
+y las pruebas de los ejemplos en los tres navegadores. Si pasan, comprueba las 20 combinaciones
+y el historial de los selectores antes de detener el servidor. Requiere `npm run build` y el puerto 8000
 libre; el registro del servidor queda en `dist/preview.log`.
 
 ## Integración continua
@@ -201,7 +202,7 @@ Después, el job `deploy` sube ese mismo `dist/site` a Vercel con
 `.vercel/output/static` y `config.json`; Vercel no compila nada) y ejecuta `npm run smoke` contra
 la URL del despliegue:
 
-- En cada pull request del repositorio (no de forks) y en las ejecuciones manuales fuera de `main`,
+- En las PR del repositorio (salvo forks, Dependabot y GitHub Actions) y en las ejecuciones manuales fuera de `main`,
   crea una preview (entorno `preview`). En la PR deja un comentario, que se actualiza en cada
   ejecución, con el commit, la URL y los enlaces a la portada y a las cinco demos. Si el despliegue
   o la comprobación fallan, el comentario lo dice para ese commit, así nunca queda un éxito viejo.
@@ -236,18 +237,32 @@ simulada, sin red ni cuenta.
 
 ## Nuevas versiones de Scrollframe
 
-[`.github/dependabot.yml`](.github/dependabot.yml) revisa npm los días hábiles. Agrupa las
-actualizaciones por paquete: una PR de `@scrollframe/core` cubre las cinco demos, una de
-`@scrollframe/react` cubre React y Next.js, una de `@scrollframe/element` cubre HTML, Vue
-y Angular, y una de `@scrollframe/cli` actualiza la raíz. Las PR de core, element y CLI también cubren `examples/`. Cada PR mantiene versiones exactas
-y actualiza los lockfiles afectados. Si hay restricciones incompatibles, revisá las PR
-por separado antes de integrar: CI exige una misma versión por paquete en todas las demos.
+[El flujo de actualizaciones](.github/workflows/scrollframe-update.yml) consulta npm cada día una vez integrado en `main`.
 
-CI prueba esa PR como cualquier otra (`npm test`, `frames`, `setup`, `build` y la comprobación
-de humo en Chromium), pero el job `deploy` se salta las PR de Dependabot (`dependabot[bot]`),
-que no pueden leer el secreto `VERCEL_TOKEN`: no hay preview ni comentario. Producción no cambia
-hasta integrar la PR en `main`. Si la CLI nueva cambia la secuencia generada, revisá la PR antes
-de integrarla. `scripts/dependabot.test.mjs` comprueba la configuración.
+**Destino del merge.** GitHub comprueba el SHA de origen, pero no admite fijar la rama de destino al fusionar una PR. Por eso el bot solo solicita un commit de merge. La regla 30796980 exige historial lineal en todas las ramas salvo `main`: si se cambia el destino, GitHub rechaza ese método. Solo los administradores del repositorio están exentos; nunca Actions. Para otras ramas, usá squash o rebase.
+
+Si aparece «No se pudo garantizar el historial lineal fuera de main.», revisá la regla con permisos de administración. GitHub oculta las excepciones a los lectores; el script exige la revisión auditada (`updated_at`). Si cambia, verificá el alcance y las excepciones antes de actualizar la fecha en `scripts/scrollframe-pr.sh` y su prueba. No cambies la regla durante una ejecución.
+También podés ejecutarlo desde **Actions** en `main`. Si no hay novedades, no abre ninguna PR.
+Si hay versiones estables nuevas, reúne los cambios de CLI, core, React y Element en una PR,
+con versiones exactas y lockfiles para la raíz, las cinco demos y los ejemplos.
+
+Antes de integrar la actualización se compilan las cinco demos y los tres ejemplos. Las pruebas
+comprueban los pósteres, el scroll, las 20 combinaciones de vídeo y framework, la navegación
+y el historial. Solo se permite integrar la actualización automática que pasó las pruebas.
+El flujo no aprueba PR ni integra cambios de otras ramas. Registra el resultado de las pruebas
+en el commit del bot y pide a GitHub fusionar la PR por su SHA. La regla estricta de `main`
+exige una rama actualizada y el control `Install, build and smoke-test the five demos and the examples`
+de GitHub Actions. Si falta la regla, se detiene. Si una ejecución se interrumpe antes de abrir la PR,
+la siguiente puede usar una rama nueva sin sobrescribir una rama de origen desconocido.
+La publicación se hace mediante
+el [flujo de producción](.github/workflows/ci.yml) de `main`, que vuelve a comprobar el sitio
+antes de promocionarlo en Vercel.
+
+Si una prueba falla, revisá el paso en rojo en **Actions**. Para recibir avisos, activá
+las notificaciones de ejecuciones fallidas en GitHub. Las PR automáticas no reciben secretos
+de Vercel. El repositorio debe permitir a GitHub Actions crear PR. Las propuestas ordinarias de
+Dependabot están desactivadas para no duplicar actualizaciones; el límite no afecta a las
+actualizaciones de seguridad.
 
 ## Otros comandos
 
@@ -259,7 +274,7 @@ de integrarla. `scripts/dependabot.test.mjs` comprueba la configuración.
 | `npm run smoke [-- URL]` | Comprueba las ocho páginas en Chromium contra `npm run preview` o la URL indicada. |
 | `npm test` | Ejecuta las pruebas del playground, sin navegador. |
 | `node --test scripts/smoke.spec.mjs` | Prueba `npm run smoke` en Chromium con páginas de ejemplo. Requiere `npx playwright install chromium`. |
-| `scripts/ci-smoke.sh` | Levanta `npm run preview`, ejecuta el smoke y las pruebas de los ejemplos, y detiene el servidor. |
+| `scripts/ci-smoke.sh` | Levanta `npm run preview`, comprueba las demos, los ejemplos, las combinaciones y la navegación, y detiene el servidor. |
 | `scripts/vercel-deploy.sh preview\|production` | Lo usa CI: sube `dist/site` a Vercel, ejecuta `npm run smoke` contra el despliegue y, en producción, lo promueve si pasa. Necesita `VERCEL_TOKEN`, `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID`. |
 | `npm run clean` | Borra `dist/shared` para volver a ejecutar `setup`. No toca `dist/sequence`. |
 
@@ -286,7 +301,7 @@ y muestra el cambio de cada demo. Si existe `dist/sequence`, vuelve a preparar `
 (`clean` y `setup`) para que la portada muestre la nueva versión; si no, indica que antes hay que
 ejecutar `npm run frames` y `npm run setup`. No modifica los paquetes de `examples/` ni cambia `@scrollframe/cli`: actualizala en la raíz
 con `npm install --ignore-scripts --save-exact -D @scrollframe/cli@<versión>` (la versión publicada
-que quieras probar) y regenerá la secuencia. Para las versiones estables no hace falta: Dependabot
+que quieras probar) y regenerá la secuencia. Para las versiones estables no hace falta: GitHub Actions
 abre la PR (ver [Nuevas versiones de Scrollframe](#nuevas-versiones-de-scrollframe)).
 
 ## Feedback para Scrollframe

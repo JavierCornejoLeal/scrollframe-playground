@@ -1,0 +1,202 @@
+name: Scrollframe update
+
+# Every day (and by hand) from main: update Scrollframe in any of the seven package.json/lock pairs, open
+# or refresh one bot pull request, test that exact commit like ci.yml and merge it only if it
+# passed and nothing moved; then start ci.yml on main, which deploys. Any failure fails the run,
+# so GitHub notifies it and nothing is merged. Only jobs without a write token run npm or the new
+# dependencies; the write jobs run scripts/scrollframe-pr.sh from the trusted base commit.
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time; a queued run waits instead of cancelling a merge midway.
+concurrency:
+  group: scrollframe-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Look for a new Scrollframe
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      base: ${{ steps.update.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Use npm 12
+        run: npm install -g npm@12.2.0
+
+      - name: Update the seven pairs
+        id: update
+        run: scripts/scrollframe-pr.sh update
+
+      - name: Hand the update to the propose job
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scrollframe-update
+          path: dist/scrollframe-update.patch
+          if-no-files-found: error
+          retention-days: 7
+
+  propose:
+    name: Open or refresh the bot pull request
+    needs: [update]
+    if: needs.update.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      branch: ${{ steps.propose.outputs.branch }}
+      pr: ${{ steps.propose.outputs.pr }}
+      sha: ${{ steps.propose.outputs.sha }}
+    steps:
+      # Keeps the credentials to push the bot branch; no npm or dependency code runs in this job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.update.outputs.base }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: scrollframe-update
+          path: dist
+
+      - name: Commit, push and open the pull request
+        id: propose
+        run: scripts/scrollframe-pr.sh propose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.update.outputs.base }}
+
+  # Same steps as job demos in ci.yml, on the exact pushed commit, read-only and without credentials.
+  candidate:
+    name: Build and smoke-test the candidate
+    needs: [update, propose]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.propose.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            demos/*/package-lock.json
+            examples/package-lock.json
+
+      - name: Use npm 12
+        run: npm install -g npm@12.2.0
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install the pinned CLI and Playwright
+        run: npm ci --ignore-scripts
+
+      - name: Install the pinned example tooling
+        run: npm ci --prefix examples --ignore-scripts
+
+      - name: Playground tests
+        run: npm test
+
+      - name: Generate the sequence from media/sample.mp4
+        run: npm run frames
+
+      - name: Restore the example frames
+        id: examples-media
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: examples/public
+          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+
+      - name: Generate the example frames from the Pexels clips
+        if: steps.examples-media.outputs.cache-hit != 'true'
+        run: npm run media --prefix examples
+
+      - name: Cache the example frames
+        if: steps.examples-media.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: examples/public
+          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+
+      - name: Prepare the five demos
+        run: npm run setup
+
+      - name: Build the site with subpaths
+        run: npm run build
+        env:
+          SITE_URL: https://scrollframe-playground.vercel.app
+
+      - name: Install Chromium, Firefox and WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Smoke check fixtures
+        run: node --test scripts/smoke.spec.mjs
+
+      - name: Smoke check the five demos and the examples on npm run preview
+        run: scripts/ci-smoke.sh
+
+      - name: Keep the preview log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-log
+          path: dist/preview.log
+          if-no-files-found: ignore
+
+  merge:
+    name: Merge the tested pull request and start CI on main
+    needs: [update, propose, candidate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.update.outputs.base }}
+          persist-credentials: false
+
+      # Only read by git: its parent and its diff against base. No code from it runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.propose.outputs.sha }}
+          path: candidate
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Merge only the tested head and run ci.yml on main
+        run: scripts/scrollframe-pr.sh merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.update.outputs.base }}
+          PROPOSAL: ${{ needs.propose.outputs.branch }}
+          PR: ${{ needs.propose.outputs.pr }}
+          SHA: ${{ needs.propose.outputs.sha }}
