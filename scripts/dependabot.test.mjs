@@ -28,6 +28,8 @@ test('checks the root, the five demos and the examples every day', () => {
   assert.deepEqual(npm.directories, DIRECTORIES);
   assert.equal(npm.directory, undefined);
   assert.equal(npm.schedule.interval, 'daily');
+  // Only the release workflow should propose routine version upgrades.
+  assert.equal(npm['open-pull-requests-limit'], 0);
 });
 
 test('only updates the four direct Scrollframe packages', () => {

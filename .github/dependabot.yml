@@ -10,6 +10,9 @@ updates:
       - /demos/angular
       - /demos/vue
       - /examples
+    # Routine releases are handled together by scrollframe-update.yml.
+    # This limit does not disable Dependabot security updates.
+    open-pull-requests-limit: 0
     schedule:
       interval: daily
     allow:
