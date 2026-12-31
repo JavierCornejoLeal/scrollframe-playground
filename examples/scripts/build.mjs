@@ -54,6 +54,7 @@ const buy=({name,text,label,options})=>{const prices=options.map(o=>o[1]),low=Ma
 </section>
 <script>{const f=document.querySelector('.buy-form'),s=document.getElementById('summary'),m=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
 f.addEventListener('submit',e=>{e.preventDefault();const o=f.option.selectedOptions[0],q=+f.qty.value;s.querySelector('[data-option]').textContent=o.value;s.querySelector('[data-qty]').textContent=q;s.querySelector('[data-total]').textContent=m(o.dataset.price*q);s.hidden=false;s.focus()});
+f.addEventListener('input',()=>{s.hidden=true});
 s.querySelector('[data-edit]').addEventListener('click',()=>{s.hidden=true;f.option.focus()})}</script>`};
 const ROOT=process.env.ROOT_PATH??'/examples';
 process.chdir(new URL('..',import.meta.url).pathname);

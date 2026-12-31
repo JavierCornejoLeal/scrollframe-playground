@@ -22,7 +22,10 @@ for(const [type,vp,name] of [[chromium,{width:1440,height:810},'desk'],[chromium
   const text=await summary.innerText();assert(text.includes(option)&&text.includes(total)&&/nothing was charged/.test(text),slug+' summary '+text);
   assert.equal(p.url(),url+'#buy',slug+' left the page');assert(await summary.evaluate(s=>s===document.activeElement),slug+' summary not focused');
   if(name==='desk'||name==='phone')await summary.screenshot({path:'test/out/'+slug+'-'+name+'-order.jpg',type:'jpeg',quality:82});
-  await p.getByRole('button',{name:'Change order'}).click();assert(!await summary.isVisible(),slug+' summary stays');}
+  await p.getByRole('button',{name:'Change order'}).click();assert(!await summary.isVisible(),slug+' summary stays');
+  // Editing the form after a review must not leave the old total on screen.
+  await form.getByRole('button',{name:'Review order'}).click();await summary.waitFor();await form.getByRole('spinbutton',{name:'Quantity'}).fill('4');
+  assert(!await summary.isVisible(),slug+' summary out of date');}
  await p.evaluate(()=>scrollTo(0,1e6));await p.waitForTimeout(250);if(name==='desk'||name==='phone')await p.screenshot({path:'test/out/'+slug+'-'+name+'-5.jpg',type:'jpeg',quality:82});
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+slug+name);assert.deepEqual(errors,[]);console.log(name,slug,new Set(seen).size,'texts ok');await p.close()}
  }finally{await b.close()}}
