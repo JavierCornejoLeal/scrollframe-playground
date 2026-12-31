@@ -31,7 +31,12 @@ exacta de cada paquete está fijada en `demos/<demo>/package.json` (y la de la C
 
 ## Cambiar de vídeo o framework
 
-En cualquier demo, usá los dos selectores de la esquina superior derecha. Por ejemplo, en la preview:
+En cualquier demo, usá los dos selectores de la esquina superior derecha. **Back to all integrations**
+(en pantallas estrechas, el icono de inicio) vuelve a la portada. Las cinco demos terminan en
+el último fotograma, sin texto debajo. **Burger** conserva el encuadre vertical completo:
+en pantallas anchas queda espacio a los lados, sin recortar ni estirar la imagen.
+
+Por ejemplo, en la preview:
 
 1. Abrí [la casa en React](http://127.0.0.1:8000/react/?video=house).
 2. En **Framework**, elegí **Vue**. Seguís viendo la casa.

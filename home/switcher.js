@@ -30,7 +30,9 @@ max-width:calc(100vw - 1rem - env(safe-area-inset-left) - env(safe-area-inset-ri
 align-items:center;gap:.375rem;padding:.25rem;border:1px solid #e5e5e5;border-radius:.75rem;
 background:rgb(255 255 255/.94);color:#111;box-shadow:0 2px 12px rgb(0 0 0/.12);
 font:500 .8125rem/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-a{display:grid;flex:none;place-items:center;width:2rem;height:2rem;border-radius:.5rem;color:inherit}
+a{display:flex;align-items:center;justify-content:center;flex:none;gap:.375rem;padding:0 .5rem;height:2rem;
+border-radius:.5rem;color:inherit;text-decoration:none;font-weight:600}
+@media (max-width:39.99rem){a{width:2rem;padding:0}a span{display:none}}
 a:hover{background:#f2f2f2}
 label{position:relative;display:flex;min-width:0;align-items:center;gap:.375rem;color:#555}
 label::after{content:'';position:absolute;right:.55rem;width:.32rem;height:.32rem;pointer-events:none;
@@ -57,6 +59,17 @@ font:600 1rem/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 
   function mount() {
     if (!document.body || document.getElementById('scrollframe-switcher')) return;
+    // Only the playground has this toolbar. Standalone demos keep their navigation,
+    // and designed examples keep their editorial layout.
+    if (!example) {
+      // The portrait clip must fit the viewport, including the inline-styled
+      // poster and canvas supplied by both Scrollframe adapters.
+      const framing = video === 'burger' ? `
+        body { background: #111 }
+        img[src*="/burger/"], canvas { object-fit: contain !important }
+      ` : '';
+      document.head.append(el('style', {}, '.page-text { display: none }' + framing));
+    }
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     const path = document.createElementNS(ns, 'path');
@@ -65,7 +78,8 @@ font:600 1rem/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
       ['stroke-linejoin', 'round']]) svg.setAttribute(name, value);
     path.setAttribute('d', 'M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5');
     svg.append(path);
-    const home = el('a', { href: origin('8000') + '/', 'aria-label': 'Scrollframe Playground home', title: 'Home' }, svg);
+    const back = 'Back to all integrations';
+    const home = el('a', { href: origin('8000') + '/', 'aria-label': back, title: back }, svg, el('span', {}, back));
     const all = Object.keys(frameworks).map(key => [key, frameworks[key]]);
     const [first, resetFramework] = choice('Framework',
       video === 'sample' ? all : [['example', 'Example'], ...all], framework, to => href(to, video));

@@ -29,7 +29,10 @@ for (const engine of dev ? [chromium] : [chromium, firefox, webkit]) {
         assert.equal(await video.inputValue(), slug);
         const box = await page.getByRole('navigation', { name: 'Demo switcher' }).boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= width + 1 && box.height < 65, JSON.stringify(box));
-        for (const control of [framework, video]) {
+        const back = page.getByRole('link', { name: 'Back to all integrations' });
+        assert.ok(box.y <= 10 && width - box.x - box.width <= 10);
+        if (width >= 640) assert.equal(await back.innerText(), 'Back to all integrations');
+        for (const control of [back, framework, video]) {
           const bounds = await control.boundingBox();
           assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.height >= 30);
         }
@@ -61,7 +64,7 @@ for (const engine of dev ? [chromium] : [chromium, firefox, webkit]) {
       await check('react', 'house');
       await video.selectOption('sample');
       await check('react', 'sample');
-      await page.getByRole('link', { name: 'Scrollframe Playground home' }).click();
+      await page.getByRole('link', { name: 'Back to all integrations' }).click();
       await page.waitForURL(root + '/');
       console.log(engine.name(), width, 'OK');
       await page.close();
