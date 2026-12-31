@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { writeHome } from './home.mjs';
+import { products, writeHome } from './home.mjs';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const output = 'dist/shared';
@@ -18,7 +18,6 @@ const builds = {
 };
 const stat = path => lstatSync(path, { throwIfNoEntry: false });
 // The frames of npm run media --prefix examples; its build needs them.
-const products = ['house', 'beer', 'burger'];
 const examplesMedia = () => products.every(slug => stat(`examples/public/${slug}/manifest.json`)?.isFile());
 
 // Each dev server needs same-origin media. Link the generated copies, not the originals.

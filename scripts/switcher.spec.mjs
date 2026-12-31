@@ -46,17 +46,17 @@ for (const engine of dev ? [chromium] : [chromium, firefox, webkit]) {
       await check('react', 'house');
       await framework.selectOption('vue');
       await check('vue', 'house');
-      await video.selectOption('burger');
-      await check('vue', 'burger');
+      await video.selectOption('ring');
+      await check('vue', 'ring');
       await page.reload();
-      await check('vue', 'burger');
+      await check('vue', 'ring');
       await page.goBack({ waitUntil: 'commit' });
       await check('vue', 'house');
       await page.goForward({ waitUntil: 'commit' });
-      await check('vue', 'burger');
+      await check('vue', 'ring');
       await framework.selectOption('example');
-      await check('example', 'burger');
-      for (const slug of ['beer', 'house']) {
+      await check('example', 'ring');
+      for (const slug of ['earbuds', 'skincare', 'beer', 'house']) {
         await video.selectOption(slug);
         await check('example', slug);
       }
@@ -64,6 +64,14 @@ for (const engine of dev ? [chromium] : [chromium, firefox, webkit]) {
       await check('react', 'house');
       await video.selectOption('sample');
       await check('react', 'sample');
+      // A link shared before earbuds replaced the burger plays the sample and offers it in the select.
+      await page.goto(route('react', 'sample') + '?video=burger');
+      await framework.waitFor();
+      assert.equal(await video.inputValue(), 'sample');
+      assert.deepEqual(await video.locator('option').evaluateAll(options => options.map(o => o.value)),
+        ['sample', 'house', 'beer', 'earbuds', 'ring', 'skincare']);
+      await page.waitForFunction(() => [...document.images].some(img =>
+        img.naturalWidth && new URL(img.currentSrc).pathname.startsWith('/sequence/')));
       await page.getByRole('link', { name: 'Back to all integrations' }).click();
       await page.waitForURL(root + '/');
       console.log(engine.name(), width, 'OK');

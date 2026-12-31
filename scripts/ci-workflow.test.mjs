@@ -1,5 +1,5 @@
 // Structural check of the GitHub Actions workflow: on every pull request it installs, builds
-// and tests the five demos and the three examples with the stable npm versions pinned in the
+// and tests the five demos and the five examples with the stable npm versions pinned in the
 // lockfiles, then runs the browser checks against npm run preview. Job deploy then uploads the same build to Vercel
 // with scripts/vercel-deploy.sh: a preview per pull request, production from main.
 import { test } from 'node:test';
@@ -38,7 +38,7 @@ test('uses the stable npm versions pinned in the lockfiles', () => {
     'package-lock.json demos/*/package-lock.json examples/package-lock.json');
 });
 
-// Generating the three examples takes minutes, so their frames are cached; the pages are always rebuilt.
+// Generating the five examples takes minutes, so their frames are cached; the pages are always rebuilt.
 test('caches the example frames by media.sh and the examples lockfile and only generates them on a miss', () => {
   // Full quality, 2560 px sets included: bump the version to drop frames cached with other settings.
   const key = "examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}";

@@ -4,12 +4,15 @@
 import "@scrollframe/element";
 import "@scrollframe/element/style.css";
 
-// ?video=house|beer|burger plays that product's sequence; the element then renders its poster and canvas
-// from the manifest, so the sample poster is not loaded. Any other value keeps the sample.
+// ?video=house|beer|earbuds|ring|skincare plays that product's sequence; the element then renders its poster
+// and canvas from the manifest, so the sample poster is not loaded. Any other value, including the retired
+// burger, keeps the sample.
 const VIDEOS = new Map([
   ["house", "Moving through a bright open kitchen towards the living room and the garden"],
   ["beer", "Lager being poured into a glass until it is full and clear"],
-  ["burger", "A cheeseburger with ketchup turning slowly on a wooden board"],
+  ["earbuds", "White wireless earbuds turning slowly on a black background"],
+  ["ring", "A diamond engagement ring turning slowly on a dark background"],
+  ["skincare", "A hand placing a skincare bottle on a white pedestal"],
 ]);
 const slug = new URLSearchParams(location.search).get("video") ?? "";
 const product = VIDEOS.has(slug) ? slug : null;

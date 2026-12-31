@@ -1,5 +1,7 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
+// Shared by dev staging, static assembly and the deployed-site smoke check.
+export const products = ['house', 'beer', 'earbuds', 'ring', 'skincare'];
 const demos = ['html', 'react', 'next', 'angular', 'vue'];
 const packages = ['@scrollframe/react', '@scrollframe/element'];
 

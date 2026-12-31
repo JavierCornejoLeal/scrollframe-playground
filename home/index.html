@@ -53,11 +53,15 @@
       letter-spacing: -0.02em;
       text-wrap: balance;
     }
+    /* Two rows: the house tour and the pour lead side by side, the three products follow. */
     .examples ul {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-      gap: 1.5rem;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 2rem 1.5rem;
+      align-items: start;
     }
+    .examples li { grid-column: span 2; }
+    .examples li:nth-child(-n + 2) { grid-column: span 3; }
     .example {
       display: grid;
       gap: 0.75rem;
@@ -120,11 +124,18 @@
     .name { font-weight: 600; }
     .package { font-size: 0.8rem; color: #555; font-family: ui-monospace, Menlo, monospace; }
     @media (max-width: 56rem) {
+      .examples ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .examples li,
+      .examples li:nth-child(-n + 2) { grid-column: span 1; }
+      .examples li:first-child { grid-column: 1 / -1; }
       .frameworks ul {
         grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
         width: min(100%, 32rem);
         margin-inline: auto;
       }
+    }
+    @media (max-width: 36rem) {
+      .examples ul { grid-template-columns: minmax(0, 1fr); }
     }
     @media (prefers-reduced-motion: reduce) {
       .card, .example img { transition: none; }
@@ -144,7 +155,9 @@
     <ul>
       <li><a class="example" href="http://127.0.0.1:4192/examples/house/"><img src="http://127.0.0.1:4192/examples/house/card.webp" alt="" width="1200" height="900"><span>A house tour</span></a></li>
       <li><a class="example" href="http://127.0.0.1:4192/examples/beer/"><img src="http://127.0.0.1:4192/examples/beer/card.webp" alt="" width="1200" height="900"><span>A drink being poured</span></a></li>
-      <li><a class="example" href="http://127.0.0.1:4192/examples/burger/"><img src="http://127.0.0.1:4192/examples/burger/card.webp" alt="" width="1200" height="900"><span>A product that turns</span></a></li>
+      <li><a class="example" href="http://127.0.0.1:4192/examples/earbuds/"><img src="http://127.0.0.1:4192/examples/earbuds/card.webp" alt="" width="1200" height="900"><span>Wireless earbuds</span></a></li>
+      <li><a class="example" href="http://127.0.0.1:4192/examples/ring/"><img src="http://127.0.0.1:4192/examples/ring/card.webp" alt="" width="1200" height="900"><span>A diamond ring</span></a></li>
+      <li><a class="example" href="http://127.0.0.1:4192/examples/skincare/"><img src="http://127.0.0.1:4192/examples/skincare/card.webp" alt="" width="1200" height="900"><span>Skincare</span></a></li>
     </ul>
   </section>
   <section id="frameworks" class="frameworks">

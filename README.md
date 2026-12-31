@@ -12,10 +12,12 @@ Scrollframe. Aquí se comprueba que la herramienta funciona en cada integración
 
 ## Qué incluye
 
-La portada local abre con tres ejemplos de producto: un recorrido por una casa, una cerveza
-que se sirve y una hamburguesa que gira. Cada uno tiene su propio vídeo, textos y secuencia.
-Debajo, [las cinco integraciones](#probar-el-sitio-completo) permiten comparar los cuatro vídeos.
-La portada carga solo las tres imágenes de presentación, no los fotogramas de las páginas.
+La portada abre con cinco ejemplos: un recorrido por una casa, una cerveza que se sirve,
+auriculares inalámbricos, un anillo de diamantes y un producto de cuidado de la piel.
+Los tres últimos muestran cómo presentar un producto, destacar sus detalles y pasar del
+vídeo a una oferta. Son demostraciones: no se procesan pedidos ni pagos.
+Debajo, [las cinco integraciones](#probar-el-sitio-completo) permiten comparar los seis vídeos (incluida la muestra).
+La portada carga solo las cinco imágenes de presentación, no los fotogramas de las páginas.
 
 | Demo | Framework | Paquete de Scrollframe | Carpeta |
 | --- | --- | --- | --- |
@@ -33,25 +35,24 @@ exacta de cada paquete está fijada en `demos/<demo>/package.json` (y la de la C
 
 En cualquier demo, usá los dos selectores de la esquina superior derecha. **Back to all integrations**
 (en pantallas estrechas, el icono de inicio) vuelve a la portada. Las cinco demos terminan en
-el último fotograma, sin texto debajo. **Burger** conserva el encuadre vertical completo:
-en pantallas anchas queda espacio a los lados, sin recortar ni estirar la imagen.
+el último fotograma, sin texto debajo.
 
 Por ejemplo, en la preview:
 
 1. Abrí [la casa en React](http://127.0.0.1:8000/react/?video=house).
 2. En **Framework**, elegí **Vue**. Seguís viendo la casa.
-3. En **Video**, elegí **Burger**. Seguís en Vue, en `/vue/?video=burger`.
+3. En **Video**, elegí **Earbuds**. Seguís en Vue, en `/vue/?video=earbuds`.
 
 La URL guarda la combinación. Podés copiarla, recargar o volver con Atrás. **Example** abre el
 producto con su diseño y sus textos. **Sample** vuelve a la muestra de la integración. Si falta
-`video` o el valor no es `house`, `beer` o `burger`, se reproduce el vídeo original.
+`video` o el valor no es `house`, `beer`, `earbuds`, `ring` o `skincare`, se reproduce el vídeo original.
 
 ## Requisitos
 
 - Node.js 24 y npm 12 (probado con Node 24.15 y npm 12.2).
 - FFmpeg en el `PATH` (`brew install ffmpeg` o `sudo apt install ffmpeg`), o la ruta del binario en
   `FFMPEG_PATH`. La CLI lo usa para extraer los frames.
-- Python 3: sirve la demo HTML y las compilaciones estáticas.
+- Python 3.11 o posterior: sirve la demo HTML y las compilaciones estáticas. `npm run preview` necesita su opción `--protocol`.
 - macOS o Linux. En Windows, usá WSL.
 
 El vídeo de prueba ya viene en el repositorio: `media/sample.mp4` (4K, 15,7 s, 4,3 MB). Si tenés el
@@ -63,13 +64,13 @@ en su lugar.
 ```sh
 npm ci --ignore-scripts          # instala la CLI de Scrollframe y Playwright fijados en package-lock.json
 npm ci --prefix examples --ignore-scripts
-npm run media --prefix examples   # descarga tres vídeos de Pexels y genera los frames
+npm run media --prefix examples   # descarga cinco vídeos de Pexels y genera los frames
 npm run frames                   # genera la secuencia en dist/sequence
 npm run setup                    # prepara las cinco demos y la portada con esa secuencia
 npm run dev                      # levanta la portada, los ejemplos y las cinco demos
 ```
 
-Abrí la portada en <http://127.0.0.1:8000>: enlaza los tres ejemplos y las cinco demos y muestra el paquete y la
+Abrí la portada en <http://127.0.0.1:8000>: enlaza los cinco ejemplos y las cinco demos y muestra el paquete y la
 versión de Scrollframe que usa cada una. **Frame generator** identifica la CLI que prepara los fotogramas; las tarjetas muestran el paquete que los reproduce. Se publican por separado y sus versiones pueden no coincidir.
 
 `npm run frames` tarda alrededor de un minuto y genera 235 frames por variante (mobile, tablet,
@@ -83,7 +84,7 @@ Con `npm run dev` en marcha, la portada y cada demo quedan en su puerto:
 | Página | URL |
 | --- | --- |
 | Portada | <http://127.0.0.1:8000> |
-| Ejemplos | <http://127.0.0.1:4192/examples/house/>, [cerveza](http://127.0.0.1:4192/examples/beer/) y [hamburguesa](http://127.0.0.1:4192/examples/burger/) |
+| Ejemplos | <http://127.0.0.1:4192/examples/house/>, [cerveza](http://127.0.0.1:4192/examples/beer/), [auriculares](http://127.0.0.1:4192/examples/earbuds/), [anillo](http://127.0.0.1:4192/examples/ring/) y [cosmética](http://127.0.0.1:4192/examples/skincare/) |
 | HTML | <http://127.0.0.1:8080> |
 | React | <http://127.0.0.1:5173> |
 | Next.js | <http://127.0.0.1:3000> |
@@ -109,7 +110,9 @@ Vercel: la portada en `/` y cada demo en su subruta, compartiendo una sola secue
 | Portada | <http://127.0.0.1:8000/> |
 | Casa | <http://127.0.0.1:8000/examples/house/> |
 | Cerveza | <http://127.0.0.1:8000/examples/beer/> |
-| Hamburguesa | <http://127.0.0.1:8000/examples/burger/> |
+| Auriculares | <http://127.0.0.1:8000/examples/earbuds/> |
+| Anillo | <http://127.0.0.1:8000/examples/ring/> |
+| Cosmética | <http://127.0.0.1:8000/examples/skincare/> |
 | HTML | <http://127.0.0.1:8000/html/> |
 | React | <http://127.0.0.1:8000/react/> |
 | Next.js | <http://127.0.0.1:8000/next/> |
@@ -131,17 +134,18 @@ Con la preview activa, ejecutá `node scripts/video-matrix.spec.mjs` para compro
 ### Regenerar y probar los ejemplos
 
 `examples/.media/` y `examples/public/` son locales y no se versionan. Los vídeos proceden de
-Pexels: [casa](https://www.pexels.com/video/7578540/), [cerveza](https://www.pexels.com/video/5538050/)
-y [hamburguesa](https://www.pexels.com/video/8879542/). Las fuentes se distribuyen con sus licencias OFL.
+Pexels: [casa](https://www.pexels.com/video/7578540/), [cerveza](https://www.pexels.com/video/5538050/),
+[auriculares](https://www.pexels.com/video/9636767/), [anillo](https://www.pexels.com/video/4004214/)
+y [cosmética](https://www.pexels.com/video/6802248/). Las fuentes se distribuyen con sus licencias OFL.
 
 Si el build informa de un fotograma ausente, regenerá solo el producto afectado y volvé a compilar:
 
 ```sh
-npm run media --prefix examples -- house  # house, beer, burger o all
+npm run media --prefix examples -- house  # house, beer, earbuds, ring, skincare o all
 npm run build
 ```
 
-Con `npm run preview` activo en otra terminal, probá las tres páginas, incluidos cinco puntos del
+Con `npm run preview` activo en otra terminal, probá las cinco páginas, incluidos cinco puntos del
 scroll y el modo de movimiento reducido. Las capturas quedan en `examples/test/out/`.
 
 ```sh
@@ -157,10 +161,10 @@ Para probar solo los ejemplos, ejecutá `npm run build --prefix examples`, luego
 ```sh
 npx playwright install chromium  # solo la primera vez: descarga el navegador de Playwright
 npm run preview                  # en otra terminal, con el sitio ya compilado
-npm run smoke                    # comprueba las ocho páginas en Chromium
+npm run smoke                    # comprueba las diez páginas en Chromium
 ```
 
-`npm run smoke` abre `/html/`, `/react/`, `/next/`, `/angular/`, `/vue/` y los tres ejemplos en Chromium, con
+`npm run smoke` abre `/html/`, `/react/`, `/next/`, `/angular/`, `/vue/` y los cinco ejemplos en Chromium, con
 Playwright fijado en `package-lock.json`. Por defecto usa <http://127.0.0.1:8000>, la dirección de
 `npm run preview`; para otro sitio con las mismas subrutas, pasá su URL:
 
@@ -186,7 +190,7 @@ node --test scripts/smoke.spec.mjs
 ```
 
 `scripts/ci-smoke.sh` levanta `npm run preview` y espera a que responda. Ejecuta `npm run smoke`
-y las pruebas de los ejemplos en los tres navegadores. Si pasan, comprueba las 20 combinaciones
+y las pruebas de los ejemplos en los tres navegadores. Si pasan, comprueba las 30 combinaciones
 y el historial de los selectores antes de detener el servidor. Requiere `npm run build` y el puerto 8000
 libre; el registro del servidor queda en `dist/preview.log`.
 
@@ -196,7 +200,7 @@ libre; el registro del servidor queda en `dist/preview.log`.
 push a `main` y a mano desde GitHub Actions. En Ubuntu con Node 24 y npm 12 instala FFmpeg y las
 dependencias fijadas en los lockfiles (sin `use-scrollframe`), ejecuta `npm test`, `npm run frames`
 con `media/sample.mp4` y recupera `examples/public` de la caché. Si cambian `examples/scripts/media.sh`
-o `examples/package-lock.json`, vuelve a generar los fotogramas de los tres vídeos a calidad completa.
+o `examples/package-lock.json`, vuelve a generar los fotogramas de los cinco vídeos a calidad completa.
 Siempre ejecuta `npm run setup` y `npm run build` con las páginas actualizadas y la URL pública
 en el build. Instala Chromium, Firefox y WebKit y termina con
 `node --test scripts/smoke.spec.mjs` y `scripts/ci-smoke.sh`. Si falla, guarda `dist/preview.log`
@@ -254,8 +258,8 @@ También podés ejecutarlo desde **Actions** en `main`. Si no hay novedades, no 
 Si hay versiones estables nuevas, reúne los cambios de CLI, core, React y Element en una PR,
 con versiones exactas y lockfiles para la raíz, las cinco demos y los ejemplos.
 
-Antes de integrar la actualización se compilan las cinco demos y los tres ejemplos. Las pruebas
-comprueban los pósteres, el scroll, las 20 combinaciones de vídeo y framework, la navegación
+Antes de integrar la actualización se compilan las cinco demos y los cinco ejemplos. Las pruebas
+comprueban los pósteres, el scroll, las 30 combinaciones de vídeo y framework, la navegación
 y el historial. Solo se permite integrar la actualización automática que pasó las pruebas.
 El flujo no aprueba PR ni integra cambios de otras ramas. Registra el resultado de las pruebas
 en el commit del bot y pide a GitHub fusionar la PR por su SHA. La regla estricta de `main`
@@ -277,9 +281,9 @@ actualizaciones de seguridad.
 | Comando | Qué hace |
 | --- | --- |
 | `npm run dev:html`, `dev:react`, `dev:next`, `dev:angular`, `dev:vue` | Levanta una sola demo, sin la portada. |
-| `npm run build` | Compila las cuatro aplicaciones preparadas en sus subrutas (HTML no necesita compilación) y regenera `dist/site` con la portada, las cinco demos con una secuencia común y los tres ejemplos con sus propias secuencias. |
+| `npm run build` | Compila las cuatro aplicaciones preparadas en sus subrutas (HTML no necesita compilación) y regenera `dist/site` con la portada, las cinco demos con una secuencia común y los cinco ejemplos con sus propias secuencias. |
 | `npm run preview` | Sirve `dist/site` en <http://127.0.0.1:8000> con un solo servidor. Requiere `npm run build`. |
-| `npm run smoke [-- URL]` | Comprueba las ocho páginas en Chromium contra `npm run preview` o la URL indicada. |
+| `npm run smoke [-- URL]` | Comprueba las diez páginas en Chromium contra `npm run preview` o la URL indicada. |
 | `npm test` | Ejecuta las pruebas del playground, sin navegador. |
 | `node --test scripts/smoke.spec.mjs` | Prueba `npm run smoke` en Chromium con páginas de ejemplo. Requiere `npx playwright install chromium`. |
 | `scripts/ci-smoke.sh` | Levanta `npm run preview`, comprueba las demos, los ejemplos, las combinaciones y la navegación, y detiene el servidor. |
@@ -295,7 +299,7 @@ el comando nunca sobrescribe una secuencia existente.
 npm run use-scrollframe latest   # o una versión exacta (1.2.3) o una prerelease (1.2.3-rc.1)
 npm run build                    # compila el sitio con la nueva versión
 npm run preview                  # en otra terminal
-npm run smoke                    # comprueba las ocho páginas en el navegador
+npm run smoke                    # comprueba las diez páginas en el navegador
 ```
 
 Si `npm run smoke` falla, revisá la demo indicada con `npm run dev` y anotá el problema en

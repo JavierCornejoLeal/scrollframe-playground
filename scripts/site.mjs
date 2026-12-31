@@ -1,11 +1,11 @@
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { writeHome } from './home.mjs';
+import { products, writeHome } from './home.mjs';
 
 export const site = 'dist/site';
 const shared = 'dist/shared';
 // npm run build writes the product pages into examples/public, served under /examples.
-const examples = ['house', 'beer', 'burger'].map(slug => `examples/public/${slug}/index.html`);
+const examples = products.map(slug => `examples/public/${slug}/index.html`);
 // Where each demo's static output lands in dist/shared after npm run build.
 const outputs = { html: 'html', react: 'react/dist', next: 'next/out', angular: 'angular/dist/angular/browser',
   vue: 'vue/dist' };
@@ -29,5 +29,9 @@ export function writeSite() {
   }
   writeFileSync(`${site}/html/index.html`, html.replace(htmlAssets, '$1="/html/$2"'));
   cpSync(`${shared}/sequence`, `${site}/sequence`, { recursive: true });
-  cpSync('examples/public', `${site}/examples`, { recursive: true });
+  // Old media caches can outlive a product. Never publish retired pages or source clips.
+  cpSync('examples/public', `${site}/examples`, {
+    recursive: true,
+    filter: path => path !== 'examples/public/burger' && !/\.mp4$/i.test(path),
+  });
 }

@@ -1,4 +1,4 @@
-// ?video=house|beer|burger renders that product's sequence in each integration; anything else keeps the
+// ?video=house|beer|earbuds|ring|skincare renders that product's sequence in each integration; anything else keeps the
 // sample. The HTML selector runs against a stub DOM; the framework components are checked in their source.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,9 @@ const read = (path) => readFileSync(new URL(`../demos/${path}`, import.meta.url)
 const VIDEOS = {
   house: 'Moving through a bright open kitchen towards the living room and the garden',
   beer: 'Lager being poured into a glass until it is full and clear',
-  burger: 'A cheeseburger with ketchup turning slowly on a wooden board',
+  earbuds: 'White wireless earbuds turning slowly on a black background',
+  ring: 'A diamond engagement ring turning slowly on a dark background',
+  skincare: 'A hand placing a skincare bottle on a white pedestal',
 };
 const SAMPLE = '/sequence/manifest.json';
 const COMPONENTS = {
@@ -21,10 +23,14 @@ const COMPONENTS = {
 };
 
 for (const [demo, path] of Object.entries(COMPONENTS)) {
-  test(`${demo} conoce los tres vídeos y conserva la muestra`, () => {
+  test(`${demo} conoce los cinco vídeos en orden, retira la hamburguesa y conserva la muestra`, () => {
     const text = read(path);
     for (const alt of Object.values(VIDEOS)) assert.ok(text.includes(alt), `${demo}: alt «${alt}»`);
     for (const slug of Object.keys(VIDEOS)) assert.match(text, new RegExp(`["']${slug}["']`), `${demo}: ${slug}`);
+    const order = Object.keys(VIDEOS).map(slug => text.search(new RegExp(`\\[["']${slug}["'],`)));
+    assert.deepEqual([...order].sort((a, b) => a - b), order, `${demo}: orden house, beer, earbuds, ring, skincare`);
+    assert.ok(order.every(index => index >= 0), `${demo}: entradas del mapa`);
+    assert.doesNotMatch(text, /["']burger["']|cheeseburger/i, `${demo}: sin burger`);
     assert.ok(text.includes('/examples/${'), `${demo}: manifest /examples/<vídeo>/manifest.json`);
     assert.ok(text.includes('manifest.json'), `${demo}: manifest`);
     assert.ok(text.includes('get("video")') || text.includes("get('video')"), `${demo}: lee ?video=`);
@@ -74,7 +80,9 @@ test('html cambia src y alt y retira el póster de la muestra para un vídeo per
 });
 
 test('html conserva la muestra sin ?video= o con un valor no permitido', () => {
-  for (const search of ['', '?video=', '?video=pizza', '?video=House', '?video=constructor', '?video=../house']) {
+  // Shared links to the retired burger clip play the sample instead of a missing manifest.
+  for (const search of ['', '?video=', '?video=pizza', '?video=House', '?video=constructor', '?video=../house',
+    '?video=burger', '?video=Ring']) {
     assert.deepEqual(runHtml(search), { attributes: { src: SAMPLE, alt: 'sample' }, removed: false }, search);
   }
 });

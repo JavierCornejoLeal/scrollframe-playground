@@ -14,21 +14,28 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
-    for (const video of ['house', 'beer', 'burger', 'unknown']) {
-      const prefix = video === 'unknown' ? '/sequence/' : '/examples/' + video + '/';
-      await page.goto(route(name) + '?video=' + video);
+    // The sample, the five products, a link to the retired burger clip and an unknown value.
+    for (const video of ['sample', 'house', 'beer', 'earbuds', 'ring', 'skincare', 'burger', 'unknown']) {
+      const product = !['sample', 'burger', 'unknown'].includes(video);
+      const prefix = product ? '/examples/' + video + '/' : '/sequence/';
+      await page.setViewportSize({ width: 900, height: 640 });
+      await page.goto(route(name) + (video === 'sample' ? '' : '?video=' + video));
       await page.getByRole('combobox', { name: 'Framework' }).waitFor({ timeout: 5000 });
       assert.equal(await page.getByLabel('Framework').inputValue(), name);
-      assert.equal(await page.getByLabel('Video').inputValue(), video === 'unknown' ? 'sample' : video);
+      assert.equal(await page.getByLabel('Video').inputValue(), product ? video : 'sample');
       const canvas = page.locator('canvas').first();
       await canvas.waitFor({ state: 'visible' });
       await page.waitForFunction(prefix => Array.from(document.images).some(img =>
         img.naturalWidth && new URL(img.currentSrc).pathname.startsWith(prefix)), prefix, { timeout: 10000 });
       assert.equal(await page.locator('.page-text:visible').count(), 0, name);
-      if (video === 'burger') {
-        for (const media of [canvas, page.locator('img[src*="burger"]').first()]) {
-          assert.equal(await media.evaluate(el => getComputedStyle(el).objectFit), 'contain', name);
+      if (['earbuds', 'ring', 'skincare'].includes(video)) {
+        // On a phone the ring fits whole over its dark backdrop; the others have a phone crop that fills the screen.
+        await page.setViewportSize({ width: 390, height: 844 });
+        for (const media of [canvas, page.locator('img[src*="/examples/' + video + '/"]').first()]) {
+          assert.equal(await media.evaluate(el => getComputedStyle(el).objectFit), video === 'ring' ? 'contain' : 'cover', name + ' ' + video);
         }
+        assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgba(0, 0, 0, 0)');
+        await page.setViewportSize({ width: 900, height: 640 });
       }
       await page.evaluate(() => {
         const canvas = document.querySelector('canvas');

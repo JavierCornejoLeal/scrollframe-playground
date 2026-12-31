@@ -1,11 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { products } from './home.mjs';
 import { chromium } from 'playwright';
 
-// Opens the five demos and the three examples of a site built with subpaths (npm run preview or a
+// Opens the five demos and the five examples of a site built with subpaths (npm run preview or a
 // deployment) in Chromium and checks that each one loads without errors, shows its poster and
 // advances the sequence on scroll. examples/test/pages.mjs checks the example texts in depth.
 const demos = ['html', 'react', 'next', 'angular', 'vue'];
-const pages = [...demos, ...['house', 'beer', 'burger'].map(slug => `examples/${slug}`)];
+const pages = [...demos, ...products.map(slug => `examples/${slug}`)];
 const usage = 'Uso: npm run smoke -- [URL]  (por defecto http://127.0.0.1:8000)';
 const timeout = Number(process.env.SMOKE_TIMEOUT_MS) || 15000;
 // Frame files are held back until the poster has been checked, so the canvas cannot cover it.
@@ -215,5 +216,5 @@ if (failed.length) {
   console.error(`Fallan ${failed.length} de ${pages.length} páginas: ${failed.join(', ')}.`);
   process.exitCode = 1;
 } else {
-  console.log('Las cinco demos y los tres ejemplos pasan la comprobación de humo.');
+  console.log('Las cinco demos y los cinco ejemplos pasan la comprobación de humo.');
 }
