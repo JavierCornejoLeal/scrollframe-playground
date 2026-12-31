@@ -52,9 +52,15 @@ En cada tarea o actualización, revisá la lista de la sección correspondiente 
 
 **Referencia (2026-12-31).** La [PR #54](https://github.com/JavierCornejoLeal/scrollframe-playground/actions/runs/52883432858) tardó 26:53 y [producción](https://github.com/JavierCornejoLeal/scrollframe-playground/actions/runs/52887067438) 35:44 con el mismo árbol Git. De los 62:37, 42:23 fueron generación de imágenes (10:09 muestra y 32:14 ejemplos). Con caché de ejemplos, #53 tardó 11:55 + 13:02. Una caché creada en una PR no es accesible desde la rama base.
 
-- [ ] **Fase 1 · Preparación y pruebas.** Cachear la muestra y los cinco ejemplos según sus entradas reales, quitar instalaciones duplicadas, solapar trabajos independientes y esperar al contenido en vez de usar pausas fijas. Conservar calidad, rutas, navegadores y comprobaciones.
-- [ ] **Fase 2 · Producción.** Evitar repetir la validación del mismo contenido tras una PR o actualización automática. Comprobar procedencia, equivalencia e integridad; ante cualquier duda, ejecutar el flujo completo. Mantener la comprobación en Vercel y la protección de `main` antes de promover.
+- [x] **Fase 1 · Preparación y pruebas** (implementada en local, `perf/ci-fast`; falta medirla en Actions). Cachear la muestra y los cinco ejemplos según sus entradas reales, quitar instalaciones duplicadas, solapar trabajos independientes y esperar al contenido en vez de usar pausas fijas. Conservar calidad, rutas, navegadores y comprobaciones.
+- [x] **Fase 2 · Producción** (implementada en local, `perf/ci-fast`; falta la primera reutilización real). Evitar repetir la validación del mismo contenido tras una PR o actualización automática. Comprobar procedencia, equivalencia e integridad; ante cualquier duda, ejecutar el flujo completo. Mantener la comprobación en Vercel y la protección de `main` antes de promover.
 - [ ] **Medición en Actions.** Comparar PR y producción por separado, con caché fría y caliente, incluyendo cambios de CLI. Objetivos orientativos, no resultados: 3–5 min para cambios visuales, 8–15 min para actualizaciones y 2–4 min para producción con reutilización.
+  - Los fotogramas se cachean por lo que los produce (vídeo, scripts, CLI con sus dependencias y FFmpeg). Los navegadores se instalan y prueban mientras se compila. Los ejemplos se instalan una sola vez.
+  - La prueba de los ejemplos pasó de 72 a 36 s en local, sin pausas fijas, con las mismas comprobaciones y el texto exacto de cada punto.
+  - `main` reutiliza el sitio de la PR solo si coinciden contenido, commits, ejecución y huella; si no, valida todo. Se probó con el paquete real de la PR #53 (5.619 archivos), adaptando los nombres del flujo anterior y ampliando el límite de descarga, y con 62 casos falsificados.
+  - Problema previsto y resuelto: al reutilizar, `main` no generaba fotogramas y las PR siguientes no encontraban su caché. El job `media-cache` la guarda desde el sitio ya verificado.
+  - Primera PR y primera producción: validación completa y cachés vacías, así que seguirán siendo lentas. La mejora se mide a partir de la siguiente.
+  - Siguiente cuello de botella: con caché caliente, las pruebas del propio smoke (unos 190 s en serie) marcan el tiempo mínimo. El objetivo de 3–5 min por PR no está garantizado.
 - [ ] **Fase 3 · Decidir después de medir.** Evaluar comprobaciones básicas para documentación, pruebas dirigidas para cambios visuales, validación completa de Scrollframe y pruebas exhaustivas programadas. No omitir controles por rutas mientras no se demuestre la cobertura.
 
 ## Flujo de trabajo
