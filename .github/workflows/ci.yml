@@ -181,7 +181,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-log
-          path: dist/preview.log
+          path: |
+            dist/preview.log
+            dist/ci-prepare/browsers.log
           if-no-files-found: ignore
 
   # Uploads the site built and smoke-tested by demos to Vercel and smoke-tests the deployment.
@@ -255,6 +257,8 @@ jobs:
     name: Cache the media of the reused site
     needs: demos
     if: needs.demos.outputs.reused == 'true'
+    # Optional: without it the next pull request generates its frames again.
+    continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

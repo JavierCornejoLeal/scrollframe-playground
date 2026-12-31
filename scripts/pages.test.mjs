@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { atEnd, screenshots, settled } from '../examples/test/readiness.mjs';
+import { EventEmitter } from 'node:events';
+import { atEnd, screenshots, settled, inflight } from '../examples/test/readiness.mjs';
 
 const source = readFileSync(new URL('../examples/test/pages.mjs', import.meta.url), 'utf8');
 
@@ -75,4 +76,22 @@ test('every scroll point pins the caption it must show, or none', () => {
     const pairs = [...list.matchAll(/\[([\d.]+),('[^']+'|null)\]/g)];
     assert.equal(pairs.length, 5, slug);
   }
+});
+
+test('the page errors are read only after every request has ended', async () => {
+  const page = new EventEmitter();
+  const ended = inflight(page);
+  await ended(50);
+  page.emit('request', 'a');
+  page.emit('request', 'b');
+  let done = false;
+  const wait = ended(1000).then(() => { done = true; });
+  page.emit('requestfinished', 'a');
+  await new Promise(setImmediate);
+  assert.equal(done, false);
+  page.emit('requestfailed', 'b');
+  await wait;
+  page.emit('request', 'c');
+  await assert.rejects(ended(20), /1 requests still running/);
+  assert.match(source, /await ended\(\);[^]*?assert\.deepEqual\(errors,\[\]\)/);
 });

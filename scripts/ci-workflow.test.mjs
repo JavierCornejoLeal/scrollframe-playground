@@ -234,6 +234,22 @@ for (const [tool, expected] of [['npx', 'npx playwright install --with-deps chro
   });
 }
 
+test('ci-prepare wait gives up on a stuck lane and shows its log', t => {
+  const { cwd, run } = prepareFixture(t);
+  mkdirSync(join(cwd, 'dist/ci-prepare'), { recursive: true });
+  writeFileSync(join(cwd, 'dist/ci-prepare/browsers.pid'), process.pid + '\n');
+  writeFileSync(join(cwd, 'dist/ci-prepare/browsers.log'), 'stuck\n');
+  const { status, stdout, stderr } = run(['wait'], { CI_PREPARE_TIMEOUT: '1' });
+  assert.deepEqual([status, stdout, stderr],
+    [1, 'stuck\n', 'Los navegadores y los fixtures del smoke check no terminaron en 1 segundos.\n']);
+});
+
+test('keeps the background log and never fails main for the optional cache', () => {
+  assert.equal(steps.at(-1).if, 'failure()');
+  assert.equal(steps.at(-1).with.path.trim(), 'dist/preview.log\ndist/ci-prepare/browsers.log');
+  assert.equal(workflow.jobs['media-cache']['continue-on-error'], true);
+});
+
 test('ci-prepare refuses a second start, a wait without start and unknown arguments', t => {
   const { cwd, run } = prepareFixture(t);
   const usage = 'Uso: scripts/ci-prepare.sh <start|wait>\n';

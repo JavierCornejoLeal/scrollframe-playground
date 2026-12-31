@@ -1,5 +1,5 @@
 // Checks a running site: node test/pages.mjs [origin]. Defaults to `npm run dev`. Screenshots go to test/out/, except in CI.
-import {chromium,firefox,webkit} from 'playwright';import assert from 'node:assert/strict';import {mkdirSync} from 'node:fs';import {atEnd,screenshots,settled} from './readiness.mjs';
+import {chromium,firefox,webkit} from 'playwright';import assert from 'node:assert/strict';import {mkdirSync} from 'node:fs';import {atEnd,inflight,screenshots,settled} from './readiness.mjs';
 const shots=screenshots();if(shots)mkdirSync('test/out',{recursive:true});
 const origin=(process.argv[2]??'http://127.0.0.1:4192').replace(/\/$/,'');
 // Each scroll point with the one caption it must show, or null where it shows none.
@@ -13,7 +13,7 @@ const points={
 const shops={earbuds:['Medium',2,'$258'],ring:['Size 6.5',1,'$2,400'],skincare:['30 ml',3,'$114']};
 for(const [type,vp,name] of [[chromium,{width:1440,height:810},'desk'],[chromium,{width:390,height:844},'phone'],[firefox,{width:1440,height:810},'ff'],[webkit,{width:390,height:844},'wk']]){
  const b=await type.launch();try{for(const [slug,ps] of Object.entries(points)){
- const p=await b.newPage({viewport:vp,deviceScaleFactor:name==='phone'?2:1});const errors=[];p.on('pageerror',x=>errors.push(x.message));p.on('response',r=>r.status()>=400&&errors.push(r.status()+' '+r.url()));
+ const p=await b.newPage({viewport:vp,deviceScaleFactor:name==='phone'?2:1});const ended=inflight(p);const errors=[];p.on('pageerror',x=>errors.push(x.message));p.on('response',r=>r.status()>=400&&errors.push(r.status()+' '+r.url()));
  await p.goto(origin+'/examples/'+slug+'/');let i=0;const seen=[];
  for(const [g,caption] of ps){await p.evaluate(g=>{const s=document.querySelector('scroll-sequence');scrollTo(0,s.offsetTop+(s.offsetHeight-innerHeight)*g)},g);
  await p.waitForFunction(settled,g,{timeout:15000});
@@ -36,7 +36,7 @@ for(const [type,vp,name] of [[chromium,{width:1440,height:810},'desk'],[chromium
   await form.getByRole('button',{name:'Review order'}).click();await summary.waitFor();await form.getByRole('spinbutton',{name:'Quantity'}).fill('4');
   assert(!await summary.isVisible(),slug+' summary out of date');}
  await p.evaluate(()=>scrollTo(0,1e6));await p.waitForFunction(atEnd,null,{timeout:15000});if(shots&&(name==='desk'||name==='phone'))await p.screenshot({path:'test/out/'+slug+'-'+name+'-5.jpg',type:'jpeg',quality:82});
- assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+slug+name);assert.deepEqual(errors,[]);console.log(name,slug,new Set(seen).size,'texts ok');await p.close()}
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+slug+name);await ended();assert.deepEqual(errors,[]);console.log(name,slug,new Set(seen).size,'texts ok');await p.close()}
  }finally{await b.close()}}
 const b=await chromium.launch();for(const slug of Object.keys(points)){const p=await b.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});await p.goto(origin+'/examples/'+slug+'/');await p.evaluate(()=>document.fonts.ready);assert(await p.evaluate(()=>[...document.querySelectorAll('.caption')].every(c=>+getComputedStyle(c).opacity===1&&c.getBoundingClientRect().height>0)));
  // Every example has its 1200x900 card for the home page and link previews.

@@ -33,7 +33,18 @@ case "${1-}:$#" in
     fi
     lane=$(cat "$pid")
     # Until the lane writes its status; a lane that is gone without one has failed.
-    while [ ! -f "$status" ] && kill -0 "$lane" 2>/dev/null; do sleep 1; done
+    # A stuck lane fails after CI_PREPARE_TIMEOUT seconds instead of using up the whole job.
+    limit=${CI_PREPARE_TIMEOUT:-900}
+    waited=0
+    while [ ! -f "$status" ] && kill -0 "$lane" 2>/dev/null; do
+      if [ "$waited" -ge "$limit" ]; then
+        cat "$log"
+        echo "Los navegadores y los fixtures del smoke check no terminaron en $limit segundos." >&2
+        exit 1
+      fi
+      sleep 1
+      waited=$((waited + 1))
+    done
     cat "$log"
     code=$(cat "$status" 2>/dev/null)
     case $code in

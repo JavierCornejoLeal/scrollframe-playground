@@ -29,3 +29,19 @@ export function atEnd() {
 export function screenshots(env = process.env) {
   return !['true', '1'].includes(String(env.CI ?? '').toLowerCase());
 }
+
+// Follows the requests of the page. The returned function waits until all of them have ended, so a
+// frame that fails late is already among the errors.
+export function inflight(page) {
+  const pending = new Set();
+  let idle = () => {};
+  const end = request => { if (pending.delete(request) && !pending.size) idle(); };
+  page.on('request', request => pending.add(request));
+  page.on('requestfinished', end);
+  page.on('requestfailed', end);
+  return (timeout = 15000) => new Promise((resolve, reject) => {
+    if (!pending.size) return resolve();
+    const timer = setTimeout(() => reject(new Error(pending.size + ' requests still running')), timeout);
+    idle = () => { clearTimeout(timer); resolve(); };
+  });
+}
