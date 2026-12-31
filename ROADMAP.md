@@ -45,6 +45,18 @@ En cada tarea o actualización, revisá la lista de la sección correspondiente 
 | 2026-12-31 | Cinco ejemplos de venta | Casa y cerveza siguen; auriculares, anillo y cosmética sustituyen a la hamburguesa, con páginas de marca ficticia, precio y pedido de demostración sin cobro. Los enlaces `?video=burger` muestran la muestra. CLI y Element 0.11.1; Core y React 0.9.0, según npm. `dist/site` ocupa unos 306 MB (7.534 archivos), sin MP4. | Sin publicar. Confirmar que Vercel admite el nuevo tamaño y probar en un móvil físico. |
 | 2026-12-31 | Navegación parada en WebKit | Con la preview en HTTP/1.0 y la CPU saturada, WebKit pedía la página siguiente y no recibía respuesta: 7 de 24 recorridos. Ampliar la cola de conexiones no lo arregló (5 de 24). Con HTTP/1.1 y con HTTP/2, 0 de 24. `npm run preview` usa ahora HTTP/1.1. | Requiere Python 3.11. La causa interna en WebKit no está identificada. |
 
+## Reducir la espera entre PR y producción
+
+- **2026-12-31 · #54 publicada.** La [producción](https://github.com/JavierCornejoLeal/scrollframe-playground/actions/runs/52887067438) pasó la comprobación en Vercel con los cinco ejemplos a resolución completa. La preview se revisó también en móvil.
+- **2026-12-31 · Actualización de CLI sin optimizar.** En la [PR #55](https://github.com/JavierCornejoLeal/scrollframe-playground/actions/runs/53010559865) la muestra tardó 4:38 y los cinco ejemplos 14:54; las pruebas del propio smoke, otros 3:20. Conservar la generación real si cambia el generador.
+
+**Referencia (2026-12-31).** La [PR #54](https://github.com/JavierCornejoLeal/scrollframe-playground/actions/runs/52883432858) tardó 26:53 y [producción](https://github.com/JavierCornejoLeal/scrollframe-playground/actions/runs/52887067438) 35:44 con el mismo árbol Git. De los 62:37, 42:23 fueron generación de imágenes (10:09 muestra y 32:14 ejemplos). Con caché de ejemplos, #53 tardó 11:55 + 13:02. Una caché creada en una PR no es accesible desde la rama base.
+
+- [ ] **Fase 1 · Preparación y pruebas.** Cachear la muestra y los cinco ejemplos según sus entradas reales, quitar instalaciones duplicadas, solapar trabajos independientes y esperar al contenido en vez de usar pausas fijas. Conservar calidad, rutas, navegadores y comprobaciones.
+- [ ] **Fase 2 · Producción.** Evitar repetir la validación del mismo contenido tras una PR o actualización automática. Comprobar procedencia, equivalencia e integridad; ante cualquier duda, ejecutar el flujo completo. Mantener la comprobación en Vercel y la protección de `main` antes de promover.
+- [ ] **Medición en Actions.** Comparar PR y producción por separado, con caché fría y caliente, incluyendo cambios de CLI. Objetivos orientativos, no resultados: 3–5 min para cambios visuales, 8–15 min para actualizaciones y 2–4 min para producción con reutilización.
+- [ ] **Fase 3 · Decidir después de medir.** Evaluar comprobaciones básicas para documentación, pruebas dirigidas para cambios visuales, validación completa de Scrollframe y pruebas exhaustivas programadas. No omitir controles por rutas mientras no se demuestre la cobertura.
+
 ## Flujo de trabajo
 
 - Tarea 04 (Next.js): revisar primero las fuentes y luego la preparación con sus pruebas. Integrar ambas partes juntas mediante `feat/playground-04-next`.
