@@ -4,7 +4,10 @@
 // with scripts/vercel-deploy.sh: a preview per pull request, production from main.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 
 const workflow = parse(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'));
@@ -18,10 +21,12 @@ test('runs on every pull request, on pushes to main and by hand', () => {
 });
 
 test('installs, generates, prepares, builds and tests in order', () => {
-  const expected = ['npm ci --ignore-scripts', 'npm ci --prefix examples --ignore-scripts', 'npm test',
-    'npm run frames', 'npm run media --prefix examples', 'npm run setup', 'npm run build',
-    'npx playwright install --with-deps chromium firefox webkit',
-    'node --test scripts/smoke.spec.mjs', 'scripts/ci-smoke.sh'];
+  // The browsers and the fixture checks run in the background from after the apt installs until
+  // just before the site smoke checks; see scripts/ci-prepare.sh.
+  const expected = ['sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg',
+    'npm ci --ignore-scripts', 'npm ci --prefix examples --ignore-scripts', 'scripts/ci-prepare.sh start', 'npm test',
+    'node scripts/ci-media-key.mjs >> "$GITHUB_OUTPUT"', 'npm run frames', 'npm run media --prefix examples',
+    'npm run setup', 'npm run build', 'scripts/ci-prepare.sh wait', 'scripts/ci-smoke.sh'];
   const positions = expected.map(position);
   expected.forEach((step, index) => assert.notEqual(positions[index], -1, `missing step: ${step}`));
   assert.deepEqual([...positions].sort((a, b) => a - b), positions);
@@ -38,27 +43,217 @@ test('uses the stable npm versions pinned in the lockfiles', () => {
     'package-lock.json demos/*/package-lock.json examples/package-lock.json');
 });
 
-// Generating the five examples takes minutes, so their frames are cached; the pages are always rebuilt.
-test('caches the example frames by media.sh and the examples lockfile and only generates them on a miss', () => {
-  // Full quality, 2560 px sets included: bump the version to drop frames cached with other settings.
-  const key = "examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}";
-  const miss = "steps.examples-media.outputs.cache-hit != 'true'";
-  const index = match => steps.findIndex(match);
-  const restore = index(step => step.uses?.startsWith('actions/cache/restore@'));
-  const media = index(step => step.run?.trim() === 'npm run media --prefix examples');
-  const save = index(step => step.uses?.startsWith('actions/cache/save@'));
-  const install = index(step => step.run?.trim() === 'npm ci --prefix examples --ignore-scripts');
-  const build = index(step => step.run?.trim() === 'npm run build');
-  assert.deepEqual([install, restore, media, save, build].sort((a, b) => a - b), [install, restore, media, save, build]);
-  assert.ok(install !== -1 && restore !== -1);
-  assert.equal(steps[restore].id, 'examples-media');
-  assert.deepEqual(steps[restore].with, { path: 'examples/public', key });
-  assert.equal(steps[media].env, undefined);
-  assert.ok(!JSON.stringify(workflow).includes('SKIP_LARGE'));
-  assert.equal(steps[media].if, miss);
-  assert.equal(steps[save].if, miss);
-  assert.deepEqual(steps[save].with, { path: 'examples/public', key });
-  assert.equal(steps[build].if, undefined);
+// Generating the media takes minutes, so the frames are cached under an exact key of their real
+// inputs (no restore-keys) and saved right after generating; the pages are always rebuilt.
+for (const [name, id, path, command, output] of [
+  ['sample sequence', 'sequence-media', 'dist/sequence', 'npm run frames', 'sequence'],
+  ['example frames', 'examples-media', 'examples/public', 'npm run media --prefix examples', 'examples'],
+]) {
+  test(`caches the ${name} by its generating inputs and only generates them on a miss`, () => {
+    const key = `\${{ steps.media-keys.outputs.${output} }}`;
+    const miss = `steps.${id}.outputs.cache-hit != 'true'`;
+    const index = match => steps.findIndex(match);
+    const keys = index(step => step.id === 'media-keys');
+    const restore = index(step => step.id === id);
+    const generate = index(step => step.run?.trim() === command);
+    const save = index(step => step.uses?.startsWith('actions/cache/save@') && step.with?.path === path);
+    const ffmpeg = index(step => step.run?.includes('install -y --no-install-recommends ffmpeg'));
+    const install = index(step => step.run?.trim() === 'npm ci --prefix examples --ignore-scripts');
+    const setup = index(step => step.run?.trim() === 'npm run setup');
+    const order = [ffmpeg, install, keys, restore, generate, save, setup];
+    assert.ok(order.every(position => position !== -1), JSON.stringify(order));
+    assert.deepEqual([...order].sort((a, b) => a - b), order);
+    assert.equal(steps[keys].run.trim(), 'node scripts/ci-media-key.mjs >> "$GITHUB_OUTPUT"');
+    assert.match(steps[restore].uses, /^actions\/cache\/restore@/);
+    assert.deepEqual(steps[restore].with, { path, key });
+    assert.equal(steps[generate].env, undefined);
+    assert.equal(steps[generate].if, miss);
+    assert.equal(steps[save].if, miss);
+    assert.deepEqual(steps[save].with, { path, key });
+    assert.ok(!JSON.stringify(workflow).includes('SKIP_LARGE'));
+    assert.ok(!JSON.stringify(workflow).includes('restore-keys'));
+  });
+}
+
+test('setup reuses the examples tooling installed before generating their frames', () => {
+  const setup = steps.find(step => step.run?.trim() === 'npm run setup');
+  assert.deepEqual(setup.env, { PLAYGROUND_EXAMPLES_INSTALLED: '1' });
+  assert.equal(runs.filter(run => run === 'npm ci --prefix examples --ignore-scripts').length, 1);
+  assert.equal(steps.find(step => step.run?.trim() === 'npm run build').if, undefined);
+});
+
+// A copy of the repository inputs of both keys, with a stub FFmpeg that prints FFMPEG_VERSION.
+function keyFixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'ci-media-key-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const write = (file, content) => {
+    mkdirSync(join(cwd, file, '..'), { recursive: true });
+    writeFileSync(join(cwd, file), content);
+  };
+  for (const file of ['scripts/ci-media-key.mjs', 'scripts/frames.mjs', 'package-lock.json', 'media/sample.mp4',
+    'examples/scripts/media.sh', 'examples/package-lock.json']) {
+    cpSync(new URL('../' + file, import.meta.url), join(cwd, file));
+  }
+  write('bin/ffmpeg', '#!/bin/sh\necho "ffmpeg version $FFMPEG_VERSION"\n');
+  chmodSync(join(cwd, 'bin/ffmpeg'), 0o755);
+  const keys = (env = {}) => {
+    const base = { ...process.env, PATH: `${cwd}/bin:${process.env.PATH}`, FFMPEG_VERSION: '6.1.1' };
+    delete base.FFMPEG_PATH;
+    delete base.SKIP_LARGE;
+    const { status, stdout, stderr } = spawnSync(process.execPath, ['scripts/ci-media-key.mjs'],
+      { cwd, encoding: 'utf8', env: { ...base, ...env } });
+    assert.equal(stderr, '');
+    assert.equal(status, 0);
+    return Object.fromEntries(stdout.trim().split('\n').map(line => line.split('=')));
+  };
+  const lock = (file, edit) => {
+    const data = JSON.parse(readFileSync(join(cwd, file), 'utf8'));
+    edit(data.packages);
+    writeFileSync(join(cwd, file), JSON.stringify(data));
+  };
+  return { cwd, write, keys, lock };
+}
+
+test('prints one exact key per media, named by the media and its quality', t => {
+  const { keys } = keyFixture(t);
+  const first = keys();
+  assert.deepEqual(Object.keys(first), ['sequence', 'examples']);
+  assert.match(first.sequence, /^sample-sequence-v1-[a-z0-9]+-[a-z0-9]+-[0-9a-f]{64}$/);
+  assert.match(first.examples, /^examples-media-full-v2-[a-z0-9]+-[a-z0-9]+-[0-9a-f]{64}$/);
+  assert.deepEqual(keys(), first);
+});
+
+test('changes only the key of the media whose generating inputs changed', t => {
+  const { cwd, write, keys, lock } = keyFixture(t);
+  let previous = keys();
+  const expect = (change, changed) => {
+    const next = keys(change.env);
+    for (const media of ['sequence', 'examples']) {
+      assert.equal(next[media] !== previous[media], changed.includes(media), `${change.name}: ${media}`);
+    }
+    previous = next;
+  };
+  const bump = (file, path) => lock(file, packages => { packages[path].integrity += 'x'; });
+  write('media/sample.mp4', 'other video');
+  expect({ name: 'sample' }, ['sequence']);
+  write('hero.mp4', 'full video');
+  expect({ name: 'hero.mp4 takes over' }, ['sequence']);
+  rmSync(join(cwd, 'hero.mp4'));
+  keys();
+  previous = keys();
+  write('scripts/frames.mjs', 'changed');
+  expect({ name: 'frames.mjs' }, ['sequence']);
+  bump('package-lock.json', 'node_modules/@scrollframe/cli');
+  expect({ name: 'root CLI' }, ['sequence']);
+  bump('package-lock.json', 'node_modules/@img/sharp-libvips-linux-x64');
+  expect({ name: 'root transitive optional' }, ['sequence']);
+  write('examples/scripts/media.sh', 'changed');
+  expect({ name: 'media.sh' }, ['examples']);
+  bump('examples/package-lock.json', 'node_modules/@scrollframe/core');
+  expect({ name: 'examples transitive' }, ['examples']);
+  expect({ name: 'ffmpeg', env: { FFMPEG_VERSION: '7.0' } }, ['sequence', 'examples']);
+  previous = keys();
+  expect({ name: 'SKIP_LARGE', env: { SKIP_LARGE: '1' } }, ['examples']);
+  previous = keys();
+  // Unrelated dependency churn keeps both keys.
+  bump('package-lock.json', 'node_modules/playwright');
+  bump('package-lock.json', 'node_modules/yaml');
+  bump('examples/package-lock.json', 'node_modules/playwright');
+  bump('examples/package-lock.json', 'node_modules/@scrollframe/element');
+  bump('examples/package-lock.json', 'node_modules/@fontsource/alfa-slab-one');
+  write('examples/scripts/build.mjs', 'pages only');
+  expect({ name: 'unrelated' }, []);
+});
+
+test('fails without FFmpeg or with a lockfile missing a dependency of the CLI', t => {
+  const { cwd, lock } = keyFixture(t);
+  const run = env => spawnSync(process.execPath, ['scripts/ci-media-key.mjs'], { cwd, encoding: 'utf8',
+    env: { ...process.env, PATH: `${cwd}/bin:${process.env.PATH}`, FFMPEG_VERSION: '6.1.1', ...env } });
+  const noFfmpeg = run({ FFMPEG_PATH: join(cwd, 'missing') });
+  assert.equal(noFfmpeg.status, 1);
+  assert.equal(noFfmpeg.stdout, '');
+  assert.match(noFfmpeg.stderr, /FFmpeg/);
+  lock('package-lock.json', packages => { delete packages['node_modules/sharp']; });
+  const broken = run({});
+  assert.equal(broken.status, 1);
+  assert.equal(broken.stdout, '');
+  assert.equal(broken.stderr, 'Falta node_modules/sharp en package-lock.json.\n');
+  const extra = spawnSync(process.execPath, ['scripts/ci-media-key.mjs', 'x'], { cwd, encoding: 'utf8' });
+  assert.equal(extra.status, 1);
+  assert.equal(extra.stderr, 'No se admiten argumentos adicionales.\n');
+});
+
+// scripts/ci-prepare.sh in a scratch copy with stub npx and node that record their arguments.
+function prepareFixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'ci-prepare-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'scripts'));
+  mkdirSync(join(cwd, 'bin'));
+  cpSync(new URL('ci-prepare.sh', import.meta.url), join(cwd, 'scripts/ci-prepare.sh'));
+  for (const tool of ['npx', 'node']) {
+    const upper = tool.toUpperCase();
+    writeFileSync(join(cwd, 'bin', tool), `#!/bin/sh\necho "${tool} $*" >> calls\n`
+      + `[ -n "\${${upper}_WAIT:-}" ] && while [ ! -e "\${${upper}_WAIT}" ]; do sleep 0.05; done\n`
+      + `echo "${tool} output"\nexit "\${${upper}_EXIT:-0}"\n`);
+    chmodSync(join(cwd, 'bin', tool), 0o755);
+  }
+  const env = extra => ({ ...process.env, PATH: `${cwd}/bin:${process.env.PATH}`, ...extra });
+  const run = (args, extra = {}) => spawnSync(join(cwd, 'scripts/ci-prepare.sh'), args,
+    { cwd, encoding: 'utf8', env: env(extra) });
+  const calls = () => existsSync(join(cwd, 'calls')) ? readFileSync(join(cwd, 'calls'), 'utf8') : '';
+  return { cwd, run, calls };
+}
+
+const lane = 'npx playwright install --with-deps chromium firefox webkit\nnode --test scripts/smoke.spec.mjs\n';
+
+test('ci-prepare installs the three browsers, then checks the fixtures, in the background', t => {
+  const { cwd, run, calls } = prepareFixture(t);
+  const started = Date.now();
+  const start = run(['start'], { NPX_WAIT: join(cwd, 'go') });
+  assert.deepEqual([start.status, start.stdout, start.stderr], [0, '', '']);
+  assert.ok(Date.now() - started < 5000, 'start returns without waiting for the lane');
+  assert.doesNotMatch(calls(), /node/);
+  writeFileSync(join(cwd, 'go'), '');
+  const done = run(['wait']);
+  assert.equal(done.stderr, '');
+  assert.equal(done.stdout, 'npx output\nnode output\n');
+  assert.equal(done.status, 0);
+  assert.equal(calls(), lane);
+});
+
+for (const [tool, expected] of [['npx', 'npx playwright install --with-deps chromium firefox webkit\n'], ['node', lane]]) {
+  test(`ci-prepare wait fails with the status of a failing ${tool}`, t => {
+    const { run, calls } = prepareFixture(t);
+    assert.equal(run(['start'], { [tool.toUpperCase() + '_EXIT']: '7' }).status, 0);
+    const done = run(['wait']);
+    assert.equal(done.status, 7);
+    assert.equal(done.stderr, 'Fallaron los navegadores o los fixtures del smoke check (estado 7).\n');
+    assert.equal(calls(), expected);
+  });
+}
+
+test('ci-prepare refuses a second start, a wait without start and unknown arguments', t => {
+  const { cwd, run } = prepareFixture(t);
+  const usage = 'Uso: scripts/ci-prepare.sh <start|wait>\n';
+  assert.deepEqual([run(['wait']).status, run(['wait']).stderr], [1, 'No se inició scripts/ci-prepare.sh start.\n']);
+  for (const args of [[], ['start', 'x'], ['other']]) assert.deepEqual([run(args).status, run(args).stderr], [2, usage]);
+  assert.equal(run(['start']).status, 0);
+  assert.deepEqual([run(['start']).status, run(['start']).stderr], [1, 'Ya existe dist/ci-prepare.\n']);
+  assert.equal(run(['wait']).status, 0);
+  assert.ok(existsSync(join(cwd, 'dist/ci-prepare/browsers.log')));
+});
+
+test('ci-prepare wait fails when the lane died without a status', t => {
+  const { cwd, run } = prepareFixture(t);
+  mkdirSync(join(cwd, 'dist/ci-prepare'), { recursive: true });
+  // A finished process id: the lane is gone and never wrote its status.
+  const gone = spawnSync('sh', ['-c', 'echo $$'], { encoding: 'utf8' }).stdout.trim();
+  writeFileSync(join(cwd, 'dist/ci-prepare/browsers.pid'), gone + '\n');
+  writeFileSync(join(cwd, 'dist/ci-prepare/browsers.log'), 'partial\n');
+  const done = run(['wait']);
+  assert.equal(done.status, 1);
+  assert.equal(done.stdout, 'partial\n');
+  assert.equal(done.stderr, 'Los navegadores y los fixtures del smoke check terminaron sin estado.\n');
 });
 
 test('builds the site with its public address for link previews', () => {
@@ -71,7 +266,8 @@ test('installs the three browsers for the Playwright version both lockfiles pin'
   const lock = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'))
     .packages['node_modules/playwright'].version;
   assert.equal(lock('examples/package-lock.json'), lock('package-lock.json'));
-  assert.ok(runs.includes('npx playwright install --with-deps chromium firefox webkit'));
+  assert.ok(readFileSync(new URL('ci-prepare.sh', import.meta.url), 'utf8')
+    .includes('npx playwright install --with-deps chromium firefox webkit'));
 });
 
 test('reads repository contents only', () => {

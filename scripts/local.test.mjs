@@ -68,6 +68,26 @@ test('setup instala HTML, prepara all, instala las cuatro aplicaciones y prepara
   assert.equal(readFileSync(join(cwd, 'examples/public/beer/index.html'), 'utf8'), 'beer');
 });
 
+// CI installs the examples tooling before generating their frames and says so explicitly.
+test('setup con PLAYGROUND_EXAMPLES_INSTALLED=1 no reinstala los ejemplos pero los compila; otro valor sí instala', t => {
+  const { cwd, run, calls } = fixture(t);
+  assert.deepEqual(run('setup', { SEQUENCE: 'custom frames', PLAYGROUND_EXAMPLES_INSTALLED: '1' }), ok);
+  assert.equal(calls(), setupCalls().replace(examples, '') + 'examples build\n');
+  assert.ok(existsSync(join(cwd, 'dist/shared/.ready')));
+  const other = fixture(t);
+  assert.deepEqual(other.run('setup', { SEQUENCE: 'custom frames', PLAYGROUND_EXAMPLES_INSTALLED: 'true' }), ok);
+  assert.equal(other.calls(), setupCalls() + 'examples build\n');
+});
+
+test('setup con PLAYGROUND_EXAMPLES_INSTALLED=1 sin las dependencias de los ejemplos falla sin instalar nada', t => {
+  const { cwd, run, calls } = fixture(t);
+  rmSync(join(cwd, 'examples/node_modules'), { recursive: true });
+  assert.deepEqual(run('setup', { SEQUENCE: 'custom frames', PLAYGROUND_EXAMPLES_INSTALLED: '1' }), { status: 1, stdout: '',
+    stderr: 'Faltan las dependencias de los ejemplos. Ejecutá npm ci --prefix examples --ignore-scripts.\n' });
+  assert.equal(calls(), '');
+  assert.equal(existsSync(join(cwd, 'dist/shared')), false);
+});
+
 test('setup sirve el vídeo de cada producto desde el origen de cada demo sin copiar las páginas', t => {
   const { cwd, run, write } = fixture(t);
   write('examples/public/beer/mobile-light/frame-0000.webp', 'light frame');

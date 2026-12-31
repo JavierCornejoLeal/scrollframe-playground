@@ -47,48 +47,71 @@ jobs:
       - name: Install the pinned example tooling
         run: npm ci --prefix examples --ignore-scripts
 
+      # Installs Chromium, Firefox and WebKit and smoke-checks the fixtures while the next steps run;
+      # the wait step before the site smoke checks fails the job if that lane failed.
+      - name: Install the browsers and smoke-check the fixtures in the background
+        run: scripts/ci-prepare.sh start
+
       - name: Playground tests
         run: npm test
 
+      # Generating frames takes minutes, so each media is cached under an exact key of what
+      # generates it (script, video or clips, the CLI and its dependencies in the lockfile, FFmpeg),
+      # at full quality (2560 px sets included). npm run build always rewrites the pages.
+      - name: Compute the media cache keys
+        id: media-keys
+        run: node scripts/ci-media-key.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Restore the sample sequence
+        id: sequence-media
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/sequence
+          key: ${{ steps.media-keys.outputs.sequence }}
+
       - name: Generate the sequence from media/sample.mp4
+        if: steps.sequence-media.outputs.cache-hit != 'true'
         run: npm run frames
 
-      # Generating the five examples takes minutes, so their frames are cached at full quality
-      # (2560 px sets included). Bump the version in the key to drop frames made with other
-      # settings. npm run build always rewrites the pages.
+      # Saved right away, so a later failing check does not throw away minutes of work.
+      - name: Cache the sample sequence
+        if: steps.sequence-media.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/sequence
+          key: ${{ steps.media-keys.outputs.sequence }}
+
       - name: Restore the example frames
         id: examples-media
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: examples/public
-          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+          key: ${{ steps.media-keys.outputs.examples }}
 
       - name: Generate the example frames from the Pexels clips
         if: steps.examples-media.outputs.cache-hit != 'true'
         run: npm run media --prefix examples
 
-      # Saved right away, so a later failing check does not throw away minutes of work.
       - name: Cache the example frames
         if: steps.examples-media.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: examples/public
-          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+          key: ${{ steps.media-keys.outputs.examples }}
 
+      # The examples tooling is already installed above, so setup does not install it again.
       - name: Prepare the five demos
         run: npm run setup
+        env:
+          PLAYGROUND_EXAMPLES_INSTALLED: '1'
 
       - name: Build the site with subpaths
         run: npm run build
         env:
           SITE_URL: https://scrollframe-playground.vercel.app
 
-      # examples/test/pages.mjs also opens Firefox and WebKit; both lockfiles pin the same Playwright.
-      - name: Install Chromium, Firefox and WebKit
-        run: npx playwright install --with-deps chromium firefox webkit
-
-      - name: Smoke check fixtures
-        run: node --test scripts/smoke.spec.mjs
+      - name: Wait for the browsers and the fixture smoke checks
+        run: scripts/ci-prepare.sh wait
 
       - name: Smoke check the five demos and the examples on npm run preview
         run: scripts/ci-smoke.sh
