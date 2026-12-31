@@ -98,6 +98,16 @@ jobs:
           ref: ${{ needs.propose.outputs.sha }}
           persist-credentials: false
 
+      # Names the artifact after the tree that is really checked out, before any project code runs.
+      - name: Identify the tested content
+        id: source
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "name=site-$tree-$BASE-$HEAD_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+        env:
+          BASE: ${{ needs.update.outputs.base }}
+          HEAD_SHA: ${{ needs.propose.outputs.sha }}
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -180,6 +190,15 @@ jobs:
 
       - name: Smoke check the five demos and the examples on npm run preview
         run: scripts/ci-smoke.sh
+
+      # ci.yml on main deploys this same site after checking its origin (scripts/restore-site.py).
+      - name: Upload verified site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.source.outputs.name || 'site' }}
+          path: dist/site
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Keep the preview log
         if: failure()

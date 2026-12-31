@@ -12,6 +12,8 @@ import { parse } from 'yaml';
 
 const workflow = parse(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'));
 const steps = workflow.jobs.demos.steps;
+// Every validation step is skipped only when main reuses a verified site (site-reuse.test.mjs).
+const validating = "steps.reuse.outputs.hit != 'true'";
 const runs = steps.filter(step => step.run).map(step => step.run.trim());
 const position = command => runs.findIndex(run => run.startsWith(command));
 
@@ -67,8 +69,8 @@ for (const [name, id, path, command, output] of [
     assert.match(steps[restore].uses, /^actions\/cache\/restore@/);
     assert.deepEqual(steps[restore].with, { path, key });
     assert.equal(steps[generate].env, undefined);
-    assert.equal(steps[generate].if, miss);
-    assert.equal(steps[save].if, miss);
+    assert.equal(steps[generate].if, `${validating} && ${miss}`);
+    assert.equal(steps[save].if, `${validating} && ${miss}`);
     assert.deepEqual(steps[save].with, { path, key });
     assert.ok(!JSON.stringify(workflow).includes('SKIP_LARGE'));
     assert.ok(!JSON.stringify(workflow).includes('restore-keys'));
@@ -79,7 +81,7 @@ test('setup reuses the examples tooling installed before generating their frames
   const setup = steps.find(step => step.run?.trim() === 'npm run setup');
   assert.deepEqual(setup.env, { PLAYGROUND_EXAMPLES_INSTALLED: '1' });
   assert.equal(runs.filter(run => run === 'npm ci --prefix examples --ignore-scripts').length, 1);
-  assert.equal(steps.find(step => step.run?.trim() === 'npm run build').if, undefined);
+  assert.equal(steps.find(step => step.run?.trim() === 'npm run build').if, validating);
 });
 
 // A copy of the repository inputs of both keys, with a stub FFmpeg that prints FFMPEG_VERSION.
@@ -294,12 +296,12 @@ const production = "github.ref == 'refs/heads/main' && github.event_name != 'pul
 
 test('hands the smoke-tested site from demos to deploy as an artifact', () => {
   const upload = steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@')
-    && step.with?.name === 'site');
+    && step.name === 'Upload verified site');
   assert.ok(upload > steps.findIndex(step => step.run === 'scripts/ci-smoke.sh'));
   assert.equal(steps[upload].with.path, 'dist/site');
   assert.equal(steps[upload].if, undefined);
   const download = deploy.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
-  assert.deepEqual(download.with, { name: 'site', path: 'dist/site' });
+  assert.deepEqual(download.with, { name: '${{ needs.demos.outputs.site }}', path: 'dist/site' });
 });
 
 test('deploys after demos and skips pull requests from forks and from Dependabot', () => {
@@ -346,12 +348,15 @@ test('builds and smoke-tests Dependabot pull requests without the Vercel secrets
   // Only the deploy job reads VERCEL_TOKEN; the demos job runs for every pull request.
   assert.equal(workflow.jobs.demos.if, undefined);
   assert.ok(!JSON.stringify(workflow.jobs.demos).includes('secrets.'));
-  assert.deepEqual(Object.keys(workflow.jobs).sort(), ['demos', 'deploy']);
+  assert.deepEqual(Object.keys(workflow.jobs).sort(), ['demos', 'deploy', 'media-cache']);
+  assert.ok(!JSON.stringify(workflow.jobs['media-cache']).includes('secrets.'));
 });
 
 test('grants pull request comments to the deploy job only', () => {
   assert.deepEqual(deploy.permissions, { contents: 'read', 'pull-requests': 'write' });
-  assert.equal(workflow.jobs.demos.permissions, undefined);
+  assert.deepEqual(workflow.jobs.demos.permissions,
+    { contents: 'read', actions: 'read', 'pull-requests': 'read' });
+  assert.equal(workflow.jobs['media-cache'].permissions, undefined);
 });
 
 test('deploys main to production and everything else to a preview environment', () => {
