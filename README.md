@@ -31,7 +31,12 @@ exacta de cada paquete está fijada en `demos/<demo>/package.json` (y la de la C
 
 ## Cambiar de vídeo o framework
 
-En cualquier demo, usá los dos selectores de la esquina superior derecha. Por ejemplo, en la preview:
+En cualquier demo, usá los dos selectores de la esquina superior derecha. **Back to all integrations**
+(en pantallas estrechas, el icono de inicio) vuelve a la portada. Las cinco demos terminan en
+el último fotograma, sin texto debajo. **Burger** conserva el encuadre vertical completo:
+en pantallas anchas queda espacio a los lados, sin recortar ni estirar la imagen.
+
+Por ejemplo, en la preview:
 
 1. Abrí [la casa en React](http://127.0.0.1:8000/react/?video=house).
 2. En **Framework**, elegí **Vue**. Seguís viendo la casa.
@@ -65,7 +70,7 @@ npm run dev                      # levanta la portada, los ejemplos y las cinco 
 ```
 
 Abrí la portada en <http://127.0.0.1:8000>: enlaza los tres ejemplos y las cinco demos y muestra el paquete y la
-versión de Scrollframe que usa cada una.
+versión de Scrollframe que usa cada una. **Frame generator** identifica la CLI que prepara los fotogramas; las tarjetas muestran el paquete que los reproduce. Se publican por separado y sus versiones pueden no coincidir.
 
 `npm run frames` tarda alrededor de un minuto y genera 235 frames por variante (mobile, tablet,
 desktop y large) y una variante ligera de cada una (`mobile-light`, ..., listadas en `lightSets` del

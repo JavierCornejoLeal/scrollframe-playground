@@ -24,6 +24,12 @@ try {
       await canvas.waitFor({ state: 'visible' });
       await page.waitForFunction(prefix => Array.from(document.images).some(img =>
         img.naturalWidth && new URL(img.currentSrc).pathname.startsWith(prefix)), prefix, { timeout: 10000 });
+      assert.equal(await page.locator('.page-text:visible').count(), 0, name);
+      if (video === 'burger') {
+        for (const media of [canvas, page.locator('img[src*="burger"]').first()]) {
+          assert.equal(await media.evaluate(el => getComputedStyle(el).objectFit), 'contain', name);
+        }
+      }
       await page.evaluate(() => {
         const canvas = document.querySelector('canvas');
         const sample = document.createElement('canvas');
@@ -42,6 +48,10 @@ try {
         performance.getEntriesByType('resource').some(r =>
           new URL(r.name).pathname.startsWith(prefix) && r.name.includes('/frame-')) &&
         window.frameSample() !== window.firstFrame, prefix, { timeout: 10000 });
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForFunction(() => window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1);
+      const end = await canvas.boundingBox();
+      assert.ok(Math.abs(end.y + end.height - 640) <= 1, name + ': no content below the sequence');
       assert.deepEqual(errors, [], name + ': ' + video + ' ' + errors.join(', '));
       console.log(name, video, 'poster and frames OK');
     }

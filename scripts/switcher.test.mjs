@@ -27,7 +27,7 @@ function run({ attributes, href = 'http://127.0.0.1:5173/', readyState = 'comple
   const body = new Element('body');
   const document = new Element('#document');
   Object.assign(document, {
-    readyState, body,
+    readyState, body, head: new Element("head"),
     createElement: tag => new Element(tag),
     createElementNS: (ns, tag) => new Element(tag),
     getElementById: id => [...body.all()].find(e => e.getAttribute('id') === id) ?? null,
@@ -68,7 +68,8 @@ test('en dev cambia de framework sin perder el vídeo y de vídeo sin perder el 
   assert.deepEqual(labels, ['Framework', 'Video']);
   assert.equal(nav.getAttribute('aria-label'), 'Demo switcher');
   assert.equal(home.getAttribute('href'), 'http://127.0.0.1:8000/');
-  assert.equal(home.getAttribute('aria-label'), 'Scrollframe Playground home');
+  assert.equal(home.getAttribute('aria-label'), 'Back to all integrations');
+  assert.equal(home.textContent, 'Back to all integrations');
   assert.equal(home.find('svg')[0].getAttribute('aria-hidden'), 'true');
   choose(framework, 'vue');
   choose(framework, 'example');
