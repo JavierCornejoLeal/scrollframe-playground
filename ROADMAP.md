@@ -40,6 +40,8 @@ En cada tarea o actualización, revisá la lista de la sección correspondiente 
 | 2026-12-29 | Protección del destino | La API de PR no fija destino. Regla 30796980 activa fuera de main, excepción solo para administradores. Se mantiene la 30780399 en main. El bot exige la revisión auditada y solo pide commits de merge. | Carrera simulada en local; falta integración real y despliegue. |
 | 2026-12-29 | Actualizador independiente | `20b2ffb` verificado: 215 pruebas, ShellCheck, 23 pruebas independientes del flujo y siete variantes de la protección. La PR nueva conserva el comparador de `main`. | La programación diaria solo se activa tras integrar el flujo en `main`. Verificar la primera actualización real y el despliegue. |
 | 2026-12-29 | PR #51 | CI 52536310658 aprobada, pero GitHub detectó el merge heredado de #50 al crear la rama. Se activó 30811985 antes de excluir `bot/scrollframe-update-*` de 30796980. El bot crea una rama por ejecución y nunca la actualiza. | Reglas verificadas en la API pública y administrativa. Falta observar la primera propuesta real. |
+| 2026-12-31 | Ajustes locales | En las cinco demos, el regreso está junto a los selectores y la secuencia termina sin pie. Burger usa el vídeo vertical sin recortar el póster ni el canvas. Capturas móvil y escritorio y 20 combinaciones verificadas. | Sin publicar. |
+| 2026-12-31 | Versiones | #52 actualizó la CLI a 0.11.0. La portada distingue el generador de los reproductores React y Element, aún en 0.9.0 según npm. | Confirmar en la próxima preview. |
 
 ## Flujo de trabajo
 

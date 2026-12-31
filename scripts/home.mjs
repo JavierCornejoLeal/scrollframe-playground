@@ -17,7 +17,11 @@ function scrollframePackage(demo) {
 export function writeHome(output, { site = false } = {}) {
   const labels = Object.fromEntries(demos.map(demo => [demo, scrollframePackage(demo)]));
   const filled = new Set();
-  const html = readFileSync('home/index.html', 'utf8').replace(
+  const template = readFileSync('home/index.html', 'utf8').replace('<code data-cli>@scrollframe/cli</code>', () => {
+    const cli = JSON.parse(readFileSync('package.json', 'utf8')).devDependencies['@scrollframe/cli'];
+    return `<code data-cli>@scrollframe/cli ${cli}</code>`;
+  });
+  const html = template.replace(
     /(<span class="package" data-demo="(\w+)">)[^<]*(<\/span>)/g,
     (match, open, demo, close) => {
       if (!Object.hasOwn(labels, demo)) return match;

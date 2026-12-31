@@ -23,6 +23,9 @@ function fixture(t) {
   for (const file of ['package.json', 'scripts/local.mjs', 'scripts/home.mjs', 'scripts/site.mjs', 'home']) {
     cpSync(new URL('../' + file, import.meta.url), join(cwd, file), { recursive: true });
   }
+  const root = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8'));
+  root.devDependencies['@scrollframe/cli'] = '8.7.6';
+  write('package.json', JSON.stringify(root));
   for (const [demo, pkg, version] of versions) {
     write(`demos/${demo}/package.json`, JSON.stringify({ dependencies: { '@scrollframe/core': '7.7.7', [pkg]: version } }));
   }
@@ -89,13 +92,14 @@ test('setup sin los fotogramas de los ejemplos instala sus dependencias y explic
 });
 
 const packageTexts = html => [...html.matchAll(/data-demo="(\w+)">([^<]*)</g)].map(([, demo, text]) => [demo, text]);
-const withoutPackages = html => html.replace(/(data-demo="\w+">)[^<]*/g, '$1');
+const withoutPackages = html => html.replace(/(data-cli>)[^<]*/g, '$1').replace(/(data-demo="\w+">)[^<]*/g, '$1');
 
 test('setup genera la portada con el paquete y la versión de cada demo', t => {
   const { cwd, run } = fixture(t);
   assert.deepEqual(run('setup'), ok);
   const source = readFileSync(join(cwd, 'home/index.html'), 'utf8');
   const home = readFileSync(join(cwd, 'dist/shared/home/index.html'), 'utf8');
+  assert.ok(home.includes('<code data-cli>@scrollframe/cli 8.7.6</code>'));
   assert.deepEqual(packageTexts(home), versions.map(([demo, pkg, version]) => [demo, `${pkg} ${version}`]));
   assert.equal(withoutPackages(home), withoutPackages(source));
   const icons = readdirSync(join(cwd, 'home/icons')).sort();
@@ -207,6 +211,7 @@ test('la portada del sitio enlaza las subrutas con las mismas tarjetas y version
   const source = readFileSync(join(cwd, 'home/index.html'), 'utf8');
   const links = [...home.matchAll(/<a class="card" href="([^"]+)">[^]*?data-demo="(\w+)">/g)].map(([, href, demo]) => [demo, href]);
   assert.deepEqual(links, versions.map(([demo]) => [demo, `/${demo}/`]));
+  assert.ok(home.includes('<code data-cli>@scrollframe/cli 8.7.6</code>'));
   assert.deepEqual(packageTexts(home), versions.map(([demo, pkg, version]) => [demo, `${pkg} ${version}`]));
   const withoutLinks = html => withoutPackages(html).replace(/(<a class="card" href=")[^"]*/g, '$1')
     .replaceAll('"http://127.0.0.1:4192/examples/', '"/examples/');

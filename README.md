@@ -70,7 +70,7 @@ npm run dev                      # levanta la portada, los ejemplos y las cinco 
 ```
 
 Abrí la portada en <http://127.0.0.1:8000>: enlaza los tres ejemplos y las cinco demos y muestra el paquete y la
-versión de Scrollframe que usa cada una.
+versión de Scrollframe que usa cada una. **Frame generator** identifica la CLI que prepara los fotogramas; las tarjetas muestran el paquete que los reproduce. Se publican por separado y sus versiones pueden no coincidir.
 
 `npm run frames` tarda alrededor de un minuto y genera 235 frames por variante (mobile, tablet,
 desktop y large) y una variante ligera de cada una (`mobile-light`, ..., listadas en `lightSets` del
