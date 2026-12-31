@@ -42,6 +42,8 @@ En cada tarea o actualización, revisá la lista de la sección correspondiente 
 | 2026-12-29 | PR #51 | CI 52536310658 aprobada, pero GitHub detectó el merge heredado de #50 al crear la rama. Se activó 30811985 antes de excluir `bot/scrollframe-update-*` de 30796980. El bot crea una rama por ejecución y nunca la actualiza. | Reglas verificadas en la API pública y administrativa. Falta observar la primera propuesta real. |
 | 2026-12-31 | Ajustes locales | En las cinco demos, el regreso está junto a los selectores y la secuencia termina sin pie. Burger usa el vídeo vertical sin recortar el póster ni el canvas. Capturas móvil y escritorio y 20 combinaciones verificadas. | Sin publicar. |
 | 2026-12-31 | Versiones | #52 actualizó la CLI a 0.11.0. La portada distingue el generador de los reproductores React y Element, aún en 0.9.0 según npm. | Confirmar en la próxima preview. |
+| 2026-12-31 | Cinco ejemplos de venta | Casa y cerveza siguen; auriculares, anillo y cosmética sustituyen a la hamburguesa, con páginas de marca ficticia, precio y pedido de demostración sin cobro. Los enlaces `?video=burger` muestran la muestra. CLI y Element 0.11.1; Core y React 0.9.0, según npm. `dist/site` ocupa unos 306 MB (7.534 archivos), sin MP4. | Sin publicar. Confirmar que Vercel admite el nuevo tamaño y probar en un móvil físico. |
+| 2026-12-31 | Navegación parada en WebKit | Con la preview en HTTP/1.0 y la CPU saturada, WebKit pedía la página siguiente y no recibía respuesta: 7 de 24 recorridos. Ampliar la cola de conexiones no lo arregló (5 de 24). Con HTTP/1.1 y con HTTP/2, 0 de 24. `npm run preview` usa ahora HTTP/1.1. | Requiere Python 3.11. La causa interna en WebKit no está identificada. |
 
 ## Flujo de trabajo
 

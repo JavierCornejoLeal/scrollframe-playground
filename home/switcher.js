@@ -1,7 +1,8 @@
 // Scrollframe Playground switcher: a fixed bar with two native selects to change framework and video in place.
 // Contract (classic script, no dependencies; reads its attributes when it runs and mounts once the DOM is ready):
 //   <script src="switcher.js" data-framework="html|react|next|angular|vue" defer></script>   video from ?video=
-//   <script src="switcher.js" data-framework="example" data-video="house|beer|burger" defer></script>
+//   <script src="switcher.js" data-framework="example" data-video="house|beer|earbuds|ring|skincare" defer></script>
+// Any other ?video=, such as links to the retired burger clip, shows the sample.
 // Links go to the dev ports of scripts/serve.mjs only on 127.0.0.1 or localhost at one of those ports; anywhere else,
 // including the static preview on port 8000, they are same-origin paths: /react/?video=house, /examples/house/, /.
 (() => {
@@ -9,8 +10,11 @@
   const script = document.currentScript;
   const own = (object, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(object, key);
   const frameworks = { html: 'HTML', react: 'React', next: 'Next.js', angular: 'Angular', vue: 'Vue' };
-  const videos = { sample: 'Sample', house: 'House', beer: 'Beer', burger: 'Burger' };
-  const products = ['house', 'beer', 'burger'];
+  const videos = { sample: 'Sample', house: 'House', beer: 'Beer', earbuds: 'Earbuds', ring: 'Ring', skincare: 'Skincare' };
+  const products = ['house', 'beer', 'earbuds', 'ring', 'skincare'];
+  // Page colour behind each product clip, sampled from its frames.
+  // The ring is too wide for a phone crop: there its whole 16:9 frame is shown over that colour.
+  const backdrops = { earbuds: '#000', ring: '#08080a', skincare: '#d3c2ae' };
   const ports = { html: '8080', react: '5173', next: '3000', angular: '4200', vue: '5174', example: '4192' };
   const framework = script && script.getAttribute('data-framework');
   const example = framework === 'example';
@@ -62,12 +66,9 @@ font:600 1rem/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
     // Only the playground has this toolbar. Standalone demos keep their navigation,
     // and designed examples keep their editorial layout.
     if (!example) {
-      // The portrait clip must fit the viewport, including the inline-styled
-      // poster and canvas supplied by both Scrollframe adapters.
-      const framing = video === 'burger' ? `
-        body { background: #111 }
-        img[src*="/burger/"], canvas { object-fit: contain !important }
-      ` : '';
+      // Overrides the inline-styled poster and canvas supplied by both Scrollframe adapters.
+      const framing = own(backdrops, video) ? `:root, body { background: ${backdrops[video]} !important }` +
+        (video === 'ring' ? ' @media (max-aspect-ratio: 4/5) { img[src*="/examples/ring/"], canvas { object-fit: contain !important } }' : '') : '';
       document.head.append(el('style', {}, '.page-text { display: none }' + framing));
     }
     const ns = 'http://www.w3.org/2000/svg';

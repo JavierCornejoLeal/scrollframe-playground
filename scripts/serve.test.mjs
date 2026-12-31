@@ -11,7 +11,7 @@ const test = process.platform === 'win32' ? nodeTest.skip : nodeTest;
 const demos = ['html', 'react', 'next', 'angular', 'vue'];
 const home = 'python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/shared/home';
 const files = ['shared/.playground', 'shared/.ready', 'shared/home/index.html', 'shared/html/index.html', 'site/index.html'];
-const site = 'python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site';
+const site = 'python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site --protocol HTTP/1.1';
 const dev = [
   'python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/shared/html',
   'npm run dev --prefix dist/shared/react -- --host 127.0.0.1 --port 5173 --strictPort',
@@ -20,7 +20,7 @@ const dev = [
   'npm run dev --prefix dist/shared/vue -- --host 127.0.0.1 --port 5174 --strictPort',
 ];
 
-// The three product pages, served by their own script on port 4192.
+// The five product pages, served by their own script on port 4192.
 const examples = 'npm run dev --prefix examples';
 for (const [action, expected] of [['dev', [home, ...dev, examples]], ['preview', [site]],
   ...demos.map((name, i) => [`dev:${name}`, [dev[i]]])]) {

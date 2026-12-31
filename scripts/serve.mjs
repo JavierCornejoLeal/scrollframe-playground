@@ -48,10 +48,11 @@ function homeCommand() {
 // npm run build assembles the whole site with each demo under its subpath, like the deployment.
 function siteCommand() {
   if (!existsSync(site + '/index.html')) fail('Falta ' + site + '/index.html. Ejecutá npm run build antes de preview.');
-  return ['python3', '-m', 'http.server', '8000', '--bind', host, '--directory', site];
+  // Reuse connections: with HTTP/1.0, one connection per frame, WebKit sometimes never gets the next page under load.
+  return ['python3', '-m', 'http.server', '8000', '--bind', host, '--directory', site, '--protocol', 'HTTP/1.1'];
 }
 
-// The home page also links the three product pages, served at /examples/ on port 4192.
+// The home page also links the five product pages, served at /examples/ on port 4192.
 const examples = ['npm', 'run', 'dev', '--prefix', 'examples'];
 // Check static entry points before starting servers.
 const commands = preview ? [siteCommand()]

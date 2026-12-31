@@ -52,7 +52,8 @@ function run({ attributes, href = 'http://127.0.0.1:5173/', readyState = 'comple
 
 const frameworks = [['html', 'HTML'], ['react', 'React'], ['next', 'Next.js'], ['angular', 'Angular'], ['vue', 'Vue']];
 const example = ['example', 'Example'];
-const products = [['house', 'House'], ['beer', 'Beer'], ['burger', 'Burger']];
+const products = [['house', 'House'], ['beer', 'Beer'], ['earbuds', 'Earbuds'], ['ring', 'Ring'], ['skincare', 'Skincare']];
+const framing = page => page.document.head.children.map(style => style.textContent).join('');
 
 function choose(select, value) {
   select.value = value;
@@ -74,14 +75,18 @@ test('en dev cambia de framework sin perder el vídeo y de vídeo sin perder el 
   choose(framework, 'vue');
   choose(framework, 'example');
   framework.value = 'react';
-  choose(video, 'burger');
+  choose(video, 'earbuds');
+  choose(video, 'ring');
+  choose(video, 'skincare');
   choose(video, 'sample');
   assert.deepEqual(assigned, ['http://127.0.0.1:5174/?video=house', 'http://127.0.0.1:4192/examples/house/',
-    'http://127.0.0.1:5173/?video=burger', 'http://127.0.0.1:5173/']);
+    'http://127.0.0.1:5173/?video=earbuds', 'http://127.0.0.1:5173/?video=ring', 'http://127.0.0.1:5173/?video=skincare',
+    'http://127.0.0.1:5173/']);
 });
 
 test('un vídeo ausente o fuera de la lista es el de muestra y no ofrece el ejemplo diseñado', () => {
-  for (const search of ['', '?video=evil', '?video=__proto__', '?video=HOUSE', '?video=sample']) {
+  // ?video=burger links shared before the earbuds replaced it fall back to the sample too.
+  for (const search of ['', '?video=evil', '?video=__proto__', '?video=HOUSE', '?video=sample', '?video=burger']) {
     const { view, assigned } = run({ attributes: { 'data-framework': 'next' }, href: 'http://127.0.0.1:3000/' + search });
     const { framework, video, frameworks: fw } = view();
     assert.deepEqual(fw, frameworks);
@@ -105,18 +110,18 @@ test('fuera de los puertos de dev enlaza las subrutas del mismo origen, también
   }
 });
 
-test('en un ejemplo diseñado ofrece el ejemplo y los cinco frameworks, y navega entre los tres ejemplos', () => {
+test('en un ejemplo diseñado ofrece el ejemplo y los cinco frameworks, y navega entre los cinco ejemplos', () => {
   for (const [href, expected] of [
-    ['http://127.0.0.1:4192/examples/beer/', ['http://127.0.0.1:4192/examples/burger/', 'http://127.0.0.1:4200/?video=beer']],
-    ['http://127.0.0.1:8000/examples/beer/', ['/examples/burger/', '/angular/?video=beer']],
-    ['https://playground.example/examples/beer/?video=house', ['/examples/burger/', '/angular/?video=beer']],
+    ['http://127.0.0.1:4192/examples/beer/', ['http://127.0.0.1:4192/examples/ring/', 'http://127.0.0.1:4200/?video=beer']],
+    ['http://127.0.0.1:8000/examples/beer/', ['/examples/ring/', '/angular/?video=beer']],
+    ['https://playground.example/examples/beer/?video=house', ['/examples/ring/', '/angular/?video=beer']],
   ]) {
     const { view, assigned } = run({ attributes: { 'data-framework': 'example', 'data-video': 'beer' }, href });
     const { framework, video, frameworks: fw, videos } = view();
     assert.deepEqual(fw, [example, ...frameworks]);
     assert.deepEqual(videos, products);
     assert.deepEqual([framework.value, video.value], ['example', 'beer']);
-    choose(video, 'burger');
+    choose(video, 'ring');
     video.value = 'beer';
     choose(framework, 'angular');
     assert.deepEqual(assigned, expected);
@@ -141,9 +146,31 @@ test('lee los atributos al ejecutarse, monta una sola vez al cargar el DOM e ign
   assert.equal(page.body.children.length, 1);
   assert.equal(page.body.children[0].getAttribute('id'), 'scrollframe-switcher');
   for (const attributes of [{}, { 'data-framework': 'svelte' }, { 'data-framework': 'example' },
-    { 'data-framework': 'example', 'data-video': 'sample' }, { 'data-framework': 'constructor' }]) {
+    { 'data-framework': 'example', 'data-video': 'sample' }, { 'data-framework': 'example', 'data-video': 'burger' },
+    { 'data-framework': 'constructor' }]) {
     assert.equal(run({ attributes }).body.children.length, 0, JSON.stringify(attributes));
   }
+});
+
+test('los productos usan el fondo de su clip y solo el anillo se encaja entero en pantallas estrechas', () => {
+  for (const [slug, background] of [['earbuds', '#000'], ['ring', '#08080a'], ['skincare', '#d3c2ae']]) {
+    for (const framework of ['html', 'react', 'next', 'angular', 'vue']) {
+      const page = run({ attributes: { 'data-framework': framework }, href: 'http://127.0.0.1:8000/' + framework + '/?video=' + slug });
+      const css = framing(page);
+      assert.ok(css.includes('.page-text { display: none }'), slug);
+      // The backdrop matches the clip at every size. Only the ring is wider than a phone crop.
+      assert.ok(css.includes(`:root, body { background: ${background} !important }`), slug);
+      assert.equal(css.includes('@media (max-aspect-ratio: 4/5) { img[src*="/examples/ring/"], canvas { object-fit: contain !important } }'),
+        slug === 'ring', slug);
+      assert.equal(css.includes('object-fit'), slug === 'ring', slug);
+    }
+  }
+  for (const search of ['', '?video=house', '?video=beer', '?video=burger']) {
+    const css = framing(run({ attributes: { 'data-framework': 'vue' }, href: 'http://127.0.0.1:5174/' + search }));
+    assert.equal(css, '.page-text { display: none }', search);
+  }
+  // Designed examples keep their own layout.
+  assert.equal(framing(run({ attributes: { 'data-framework': 'example', 'data-video': 'ring' } })), '');
 });
 
 test('no enfoca, no desplaza ni enlaza URLs externas y respeta las zonas seguras', () => {

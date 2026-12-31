@@ -53,7 +53,7 @@ jobs:
       - name: Generate the sequence from media/sample.mp4
         run: npm run frames
 
-      # Generating the three examples takes minutes, so their frames are cached at full quality
+      # Generating the five examples takes minutes, so their frames are cached at full quality
       # (2560 px sets included). Bump the version in the key to drop frames made with other
       # settings. npm run build always rewrites the pages.
       - name: Restore the example frames

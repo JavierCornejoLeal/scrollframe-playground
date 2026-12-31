@@ -54,7 +54,7 @@ function fixture(t) {
   return { cwd, run, write, calls };
 }
 
-const slugs = ['house', 'beer', 'burger'];
+const slugs = ['house', 'beer', 'earbuds', 'ring', 'skincare'];
 const frameworks = ['react', 'vue', 'angular', 'next'];
 const ok = { status: 0, stdout: '', stderr: '' };
 const examples = 'ci --prefix examples --ignore-scripts\n';
@@ -84,7 +84,7 @@ test('setup sirve el vídeo de cada producto desde el origen de cada demo sin co
 
 test('setup sin los fotogramas de los ejemplos instala sus dependencias y explica cómo verlos', t => {
   const { cwd, run, calls } = fixture(t);
-  rmSync(join(cwd, 'examples/public/burger/manifest.json'));
+  rmSync(join(cwd, 'examples/public/skincare/manifest.json'));
   assert.deepEqual(run('setup'), { status: 0, stderr: '', stdout: 'Faltan los fotogramas de los ejemplos. '
     + 'Para verlos en dev, ejecutá npm run media --prefix examples y npm run build --prefix examples.\n' });
   assert.equal(calls(), setupCalls());
@@ -182,6 +182,8 @@ const siteFiles = ['angular/assets/app.js', 'angular/index.html', 'html/index.gl
 test('build compila las cuatro aplicaciones con su ruta base y reúne dist/site con una sola secuencia', t => {
   const { cwd, run, calls, write } = built(t);
   write('dist/site/stale.html', 'old');
+  write('examples/public/burger/index.html', 'retired');
+  write('examples/public/earbuds/source.mp4', 'not public');
   write('dist/keep', 'original');
   assert.deepEqual(run('build'), ok);
   assert.equal(calls(), builds);
@@ -224,7 +226,9 @@ test('la portada del sitio enlaza las subrutas con las mismas tarjetas y version
   <ul>
     <li><a class="example" href="/examples/house/"><img src="/examples/house/card.webp" alt="" width="1200" height="900"><span>A house tour</span></a></li>
     <li><a class="example" href="/examples/beer/"><img src="/examples/beer/card.webp" alt="" width="1200" height="900"><span>A drink being poured</span></a></li>
-    <li><a class="example" href="/examples/burger/"><img src="/examples/burger/card.webp" alt="" width="1200" height="900"><span>A product that turns</span></a></li>
+    <li><a class="example" href="/examples/earbuds/"><img src="/examples/earbuds/card.webp" alt="" width="1200" height="900"><span>Wireless earbuds</span></a></li>
+    <li><a class="example" href="/examples/ring/"><img src="/examples/ring/card.webp" alt="" width="1200" height="900"><span>A diamond ring</span></a></li>
+    <li><a class="example" href="/examples/skincare/"><img src="/examples/skincare/card.webp" alt="" width="1200" height="900"><span>Skincare</span></a></li>
   </ul>
 </section>`)));
   assert.match(home, /<section id="frameworks"/);

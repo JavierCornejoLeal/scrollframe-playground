@@ -32,7 +32,7 @@ if (process.platform === 'win32') {
 // dev starts the home page, five demos and the examples; preview serves the whole site from one server.
 const servers = {
   dev: [7, '-m http.server 8000 --bind 127.0.0.1 --directory dist/shared/home'],
-  preview: [1, '-m http.server 8000 --bind 127.0.0.1 --directory dist/site'],
+  preview: [1, '-m http.server 8000 --bind 127.0.0.1 --directory dist/site --protocol HTTP/1.1'],
 };
 const scenarios = [['dev', 'fallo'], ['preview', 'Ctrl+C'], ['dev', 'bloqueo'], ['preview', 'segundo Ctrl+C'],
   ['preview', 'fallo'], ['dev', 'Ctrl+C'], ['preview', 'bloqueo'], ['dev', 'segundo Ctrl+C']];
