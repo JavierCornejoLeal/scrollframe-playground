@@ -34,6 +34,11 @@ if (args[0] === 'install') {
     for (const deps of [pkg.dependencies, pkg.devDependencies, lock.packages[''].dependencies, lock.packages[''].devDependencies]) if (deps?.[name]) deps[name] = v;
     if (!process.env.FAKE_STALE) lock.packages['node_modules/' + name] = entry(name, v);
   }
+  // The command brings its own core, which the project does not pin.
+  if (process.env.FAKE_BRINGS && !pkg.devDependencies?.['@scrollframe/core'] && args.some(a => a.startsWith('@scrollframe/cli@'))) {
+    lock.packages['node_modules/@scrollframe/core'] = { ...entry('@scrollframe/core', process.env.FAKE_BRINGS), dev: true,
+      ...JSON.parse(process.env.FAKE_BRINGS_ALSO ?? '{}') };
+  }
   if (process.env.FAKE_TAMPER) lock.packages['node_modules/left-pad'].version = '9.9.9';
   fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\\n');
   fs.writeFileSync('package-lock.json', JSON.stringify(lock, null, 2) + '\\n');
@@ -106,6 +111,46 @@ test('updates each package independently in all seven directories, pins and lock
     }
   }
 });
+
+// As npm writes it since the command asks for one exact core (0.12.0).
+function bringsCore(t) {
+  const f = fixture(t);
+  const lock = f.json('package-lock.json');
+  lock.packages['node_modules/@scrollframe/core'] = { ...entry('@scrollframe/core', '1.0.0'), dev: true };
+  writeFileSync(join(f.cwd, 'package-lock.json'), JSON.stringify(lock, null, 2) + '\n');
+  return f;
+}
+const both = registry({ cli: { latest: '1.1.0', versions: ['1.0.0', '1.1.0'] }, core: { latest: '1.1.0', versions: ['1.0.0', '1.0.5', '1.1.0'] } });
+
+test('takes the core that comes with the command when it is the published latest', t => {
+  const f = bringsCore(t);
+  const r = f.run(both, { FAKE_BRINGS: '1.1.0' });
+  assert.equal(r.stderr, '');
+  assert.deepEqual([r.status, r.stdout], [0, 'updated\n']);
+  assert.deepEqual(f.json('package.json').devDependencies, { '@scrollframe/cli': '1.1.0', 'left-pad': '^1.3.0' });
+  assert.deepEqual(f.json('package-lock.json').packages['node_modules/@scrollframe/core'], { ...entry('@scrollframe/core', '1.1.0'), dev: true });
+});
+
+test('leaves the core that comes with the command alone when it does not move', t => {
+  const f = bringsCore(t);
+  const r = f.run(both, { FAKE_BRINGS: '1.0.0' });
+  assert.deepEqual([r.status, r.stdout, r.stderr], [0, 'updated\n', '']);
+});
+
+for (const [label, env] of Object.entries({
+  'is not the latest': { FAKE_BRINGS: '1.0.5' },
+  'has another integrity': { FAKE_BRINGS: '1.1.0', FAKE_BRINGS_ALSO: '{"integrity":"sha512-AAAA"}' },
+  'comes from another place': { FAKE_BRINGS: '1.1.0', FAKE_BRINGS_ALSO: '{"resolved":"https://evil.test/core.tgz"}' },
+  'stops being a development one': { FAKE_BRINGS: '1.1.0', FAKE_BRINGS_ALSO: '{"dev":false}' },
+})) {
+  test(`restores every file when the core that comes with the command ${label}`, t => {
+    const f = bringsCore(t), before = f.snapshot();
+    const r = f.run(both, env);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /package-lock\.json: unexpected change in "node_modules\/@scrollframe\/core"/);
+    assert.deepEqual(f.snapshot(), before);
+  });
+}
 
 const rejections = {
   'a release candidate as latest': { core: { latest: '1.1.0-rc.1', versions: ['1.0.0', '1.1.0-rc.1'] } },

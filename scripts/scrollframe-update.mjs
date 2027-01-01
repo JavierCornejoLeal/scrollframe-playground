@@ -85,7 +85,8 @@ for (const name of [...new Set(projects.flatMap(p => Object.keys(p.pins)))].sort
   targets[name] = { version: latest, resolved: dist['dist.tarball'], integrity: dist['dist.integrity'] };
 }
 
-// Only the moved pins may differ in package.json, and only their root entry and package entries in the lock.
+// Only the moved pins may differ in package.json, and only their root entry and package entries in the lock. The command
+// brings its own core: where the project does not pin it, its entry may move too, but only to the same published latest.
 function validate(p, updates) {
   const expected = structuredClone(p.pkg), root = structuredClone(p.lock.packages['']);
   for (const section of SECTIONS) {
@@ -101,8 +102,8 @@ function validate(p, updates) {
     throw new Error(`${p.files.lock}: npm added, removed or changed unrelated lock entries`);
   }
   for (const [key, old] of Object.entries(before)) {
-    const now = after[key], target = updates[lockKey(key)];
-    if (key === '' ? isDeepStrictEqual(now, root) : !target && isDeepStrictEqual(now, old)) continue;
+    const now = after[key], name = lockKey(key), target = updates[name] ?? (p.pins[name] ? undefined : targets[name]);
+    if (key === '' ? isDeepStrictEqual(now, root) : !updates[name] && isDeepStrictEqual(now, old)) continue;
     const graph = e => ['dev', 'optional', 'devOptional', 'peer', 'link'].map(f => e[f]);
     if (key === '' || !target || now.version !== target.version || now.resolved !== target.resolved
       || now.integrity !== target.integrity || !isDeepStrictEqual(graph(now), graph(old))) {
