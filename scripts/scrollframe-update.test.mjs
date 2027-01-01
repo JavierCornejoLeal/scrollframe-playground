@@ -34,6 +34,12 @@ if (args[0] === 'install') {
     for (const deps of [pkg.dependencies, pkg.devDependencies, lock.packages[''].dependencies, lock.packages[''].devDependencies]) if (deps?.[name]) deps[name] = v;
     if (!process.env.FAKE_STALE) lock.packages['node_modules/' + name] = entry(name, v);
   }
+  // Like npm, installing the CLI moves the Core it depends on when the project does not pin it.
+  const core = '@scrollframe/core', root = lock.packages[''];
+  if (args.some(a => a.startsWith('@scrollframe/cli@')) && !(root.dependencies ?? root.devDependencies)[core]) {
+    lock.packages['node_modules/' + core] = { ...entry(core, process.env.FAKE_TRANSITIVE ?? reg[core].latest),
+      ...(process.env.FAKE_INTEGRITY ? { integrity: process.env.FAKE_INTEGRITY } : {}) };
+  }
   if (process.env.FAKE_TAMPER) lock.packages['node_modules/left-pad'].version = '9.9.9';
   fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\\n');
   fs.writeFileSync('package-lock.json', JSON.stringify(lock, null, 2) + '\\n');
@@ -55,6 +61,8 @@ function fixture(t, layout = pins, version = '1.0.0') {
     const section = dir === '.' || dir === 'examples' ? 'devDependencies' : 'dependencies';
     const packages = { '': { name: dir, [section]: deps }, 'node_modules/left-pad': { version: '1.3.0' } };
     for (const n of names) packages['node_modules/' + n] = entry(n, version);
+    // Every Scrollframe package depends on Core, so every lockfile has it, pinned or not.
+    packages['node_modules/@scrollframe/core'] ??= entry('@scrollframe/core', version);
     write(`${dir}/package.json`, JSON.stringify({ name: dir, private: true, [section]: deps }, null, 2) + '\n');
     write(`${dir}/package-lock.json`, JSON.stringify({ name: dir, lockfileVersion: 3, requires: true, packages }, null, 2) + '\n');
   }
@@ -135,6 +143,48 @@ for (const [label, env] of [['a stale lock resolution', { FAKE_STALE: '1' }], ['
     assert.notEqual(r.status, 0);
     assert.equal(r.stdout, '');
     assert.match(r.stderr, /examples|demos/);
+    assert.deepEqual(f.snapshot(), before);
+  });
+}
+
+const both = { cli: { latest: '1.1.0', versions: ['1.0.0', '1.1.0'] }, core: { latest: '1.1.0', versions: ['1.0.0', '1.1.0'] } };
+const core = '@scrollframe/core';
+
+test('moves the Core that comes with the CLI when the project does not pin it', t => {
+  const f = fixture(t);
+  const r = f.run(registry(both));
+  assert.deepEqual([r.status, r.stdout, r.stderr], [0, 'updated\n', '']);
+  assert.deepEqual(f.json('package.json').devDependencies, { '@scrollframe/cli': '1.1.0', 'left-pad': '^1.3.0' });
+  const { packages } = f.json('package-lock.json');
+  assert.deepEqual(packages['node_modules/@scrollframe/cli'], entry('@scrollframe/cli', '1.1.0'));
+  assert.deepEqual(packages['node_modules/' + core], entry(core, '1.1.0'));
+});
+
+test('moves that Core also when every pinned Core is already the latest', t => {
+  const f = fixture(t);
+  for (const dir of dirs.slice(1)) {
+    for (const file of ['package.json', 'package-lock.json']) {
+      const json = f.json(`${dir}/${file}`);
+      for (const at of [json, json.packages?.['']]) {
+        for (const deps of [at?.dependencies, at?.devDependencies]) if (deps?.[core]) deps[core] = '1.1.0';
+      }
+      if (json.packages) json.packages['node_modules/' + core] = entry(core, '1.1.0');
+      writeFileSync(join(f.cwd, dir, file), JSON.stringify(json, null, 2) + '\n');
+    }
+  }
+  const r = f.run(registry(both));
+  assert.deepEqual([r.status, r.stdout, r.stderr], [0, 'updated\n', '']);
+  assert.deepEqual(f.json('package-lock.json').packages['node_modules/' + core], entry(core, '1.1.0'));
+});
+
+for (const [label, env] of [['a version that is not the latest', { FAKE_TRANSITIVE: '1.0.1' }],
+  ['another integrity', { FAKE_INTEGRITY: entry(core, '6.6.6').integrity }]]) {
+  test(`rolls back when the Core that comes with the CLI has ${label}`, t => {
+    const f = fixture(t);
+    const before = f.snapshot();
+    const r = f.run(registry(both), env);
+    assert.deepEqual([r.status, r.stdout, r.stderr], [1, '',
+      './package-lock.json: unexpected change in "node_modules/@scrollframe/core"\nRestored every package.json and package-lock.json.\n']);
     assert.deepEqual(f.snapshot(), before);
   });
 }

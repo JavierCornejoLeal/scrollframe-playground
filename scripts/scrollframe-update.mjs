@@ -66,7 +66,9 @@ const projects = DIRS.map(dir => {
 });
 
 // Resolve each package independently: `latest` must be a listed stable release, the newest one, and no downgrade.
+// A Core that only comes with another package (the CLI at the root) counts too: npm moves it along.
 const targets = {};
+const locked = (p, name) => p.lock.packages[`node_modules/${name}`]?.version;
 for (const name of [...new Set(projects.flatMap(p => Object.keys(p.pins)))].sort()) {
   const info = view(name, ['dist-tags', 'versions']);
   const latest = info['dist-tags']?.latest;
@@ -77,7 +79,7 @@ for (const name of [...new Set(projects.flatMap(p => Object.keys(p.pins)))].sort
   for (const p of projects) {
     if (p.pins[name] && compare(latest, p.pins[name]) < 0) throw new Error(`${name}: latest ${latest} would downgrade ${p.dir} from ${p.pins[name]}`);
   }
-  if (projects.every(p => !p.pins[name] || p.pins[name] === latest)) continue;
+  if (projects.every(p => !locked(p, name) || locked(p, name) === latest)) continue;
   const dist = view(`${name}@${latest}`, ['version', 'dist.integrity', 'dist.tarball']);
   if (dist.version !== latest || dist['dist.tarball'] !== tarball(name, latest) || !INTEGRITY.test(dist['dist.integrity'] ?? '')) {
     throw new Error(`${name}@${latest}: unexpected registry metadata ${JSON.stringify(dist)}`);
@@ -101,8 +103,10 @@ function validate(p, updates) {
     throw new Error(`${p.files.lock}: npm added, removed or changed unrelated lock entries`);
   }
   for (const [key, old] of Object.entries(before)) {
-    const now = after[key], target = updates[lockKey(key)];
-    if (key === '' ? isDeepStrictEqual(now, root) : !target && isDeepStrictEqual(now, old)) continue;
+    const name = lockKey(key), now = after[key];
+    if (key === '' ? isDeepStrictEqual(now, root) : !updates[name] && isDeepStrictEqual(now, old)) continue;
+    // An unpinned Scrollframe package may only move to its verified latest release.
+    const target = updates[name] ?? (p.pins[name] ? undefined : targets[name]);
     const graph = e => ['dev', 'optional', 'devOptional', 'peer', 'link'].map(f => e[f]);
     if (key === '' || !target || now.version !== target.version || now.resolved !== target.resolved
       || now.integrity !== target.integrity || !isDeepStrictEqual(graph(now), graph(old))) {
