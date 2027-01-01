@@ -189,6 +189,30 @@ for (const [label, env] of [['a version that is not the latest', { FAKE_TRANSITI
   });
 }
 
+for (const ahead of ['1.2.0', '1.2.0-rc.1']) {
+  test(`never downgrades the Core that comes with the CLI from ${ahead}`, t => {
+    const f = fixture(t), lock = f.json('package-lock.json');
+    lock.packages['node_modules/' + core] = entry(core, ahead);
+    writeFileSync(join(f.cwd, 'package-lock.json'), JSON.stringify(lock, null, 2) + '\n');
+    const before = f.snapshot();
+    const r = f.run(registry(both));
+    assert.deepEqual([r.status, r.stdout, r.stderr], [1, '', './package-lock.json: @scrollframe/core would move from '
+      + `${ahead} to 1.1.0\nRestored every package.json and package-lock.json.\n`]);
+    assert.deepEqual(f.snapshot(), before);
+  });
+}
+
+test('is unchanged when only an unpinned Core is behind, since there is no pin to install', t => {
+  const f = fixture(t), lock = f.json('package-lock.json');
+  lock.packages['node_modules/' + core] = entry(core, '0.9.0');
+  writeFileSync(join(f.cwd, 'package-lock.json'), JSON.stringify(lock, null, 2) + '\n');
+  const before = f.snapshot();
+  const r = f.run(registry());
+  assert.deepEqual([r.status, r.stdout, r.stderr], [0, 'unchanged\n', '']);
+  assert.ok(r.calls.every(c => !c.includes(' install ')));
+  assert.deepEqual(f.snapshot(), before);
+});
+
 test('rejects unsupported arguments before calling npm or changing files', t => {
   const f = fixture(t);
   const before = f.snapshot();

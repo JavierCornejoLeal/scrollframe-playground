@@ -107,6 +107,9 @@ function validate(p, updates) {
     if (key === '' ? isDeepStrictEqual(now, root) : !updates[name] && isDeepStrictEqual(now, old)) continue;
     // An unpinned Scrollframe package may only move to its verified latest release.
     const target = updates[name] ?? (p.pins[name] ? undefined : targets[name]);
+    if (target && (!STABLE.test(old.version) || compare(target.version, old.version) < 0)) {
+      throw new Error(`${p.files.lock}: ${name} would move from ${old.version} to ${target.version}`);
+    }
     const graph = e => ['dev', 'optional', 'devOptional', 'peer', 'link'].map(f => e[f]);
     if (key === '' || !target || now.version !== target.version || now.resolved !== target.resolved
       || now.integrity !== target.integrity || !isDeepStrictEqual(graph(now), graph(old))) {
