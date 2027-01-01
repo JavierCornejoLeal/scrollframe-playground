@@ -22,10 +22,49 @@ jobs:
     name: Install, build and smoke-test the five demos and the examples
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    # Read-only: the reuse step looks up the merged pull request, its run and its artifact.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      site: ${{ steps.source.outputs.name || 'site' }}
+      reused: ${{ steps.reuse.outputs.hit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # Names the artifact after the tree that is really checked out, before any project code runs.
+      - name: Identify the tested content
+        id: source
+        if: github.event_name == 'pull_request'
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "name=site-$tree-$BASE-$HEAD_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+      # On main only: take the site that already passed every check for exactly this content.
+      # Any doubt about its origin or integrity runs the full validation below instead.
+      - name: Reuse the site verified before the merge
+        id: reuse
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          if result=$(timeout 180s python3 scripts/restore-site.py) && [ "$result" = verified ]; then
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            echo 'Producción reutiliza el sitio ya verificado.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            rm -rf dist/site dist/.restore-site-*
+            echo 'Sin sitio verificado reutilizable: validación completa.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.reuse.outputs.hit != 'true'
         with:
           node-version: 24
           cache: npm
@@ -35,68 +74,104 @@ jobs:
             examples/package-lock.json
 
       - name: Use npm 12
+        if: steps.reuse.outputs.hit != 'true'
         run: npm install -g npm@12.2.0
 
       - name: Install FFmpeg
+        if: steps.reuse.outputs.hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Install the pinned CLI and Playwright
+        if: steps.reuse.outputs.hit != 'true'
         run: npm ci --ignore-scripts
 
       # Without the bundled FFmpeg download: media.sh uses the system FFmpeg installed above.
       - name: Install the pinned example tooling
+        if: steps.reuse.outputs.hit != 'true'
         run: npm ci --prefix examples --ignore-scripts
 
+      # Installs Chromium, Firefox and WebKit and smoke-checks the fixtures while the next steps run;
+      # the wait step before the site smoke checks fails the job if that lane failed.
+      - name: Install the browsers and smoke-check the fixtures in the background
+        if: steps.reuse.outputs.hit != 'true'
+        run: scripts/ci-prepare.sh start
+
       - name: Playground tests
+        if: steps.reuse.outputs.hit != 'true'
         run: npm test
 
+      # Generating frames takes minutes, so each media is cached under an exact key of what
+      # generates it (script, video or clips, the CLI and its dependencies in the lockfile, FFmpeg),
+      # at full quality (2560 px sets included). npm run build always rewrites the pages.
+      - name: Compute the media cache keys
+        if: steps.reuse.outputs.hit != 'true'
+        id: media-keys
+        run: node scripts/ci-media-key.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Restore the sample sequence
+        if: steps.reuse.outputs.hit != 'true'
+        id: sequence-media
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/sequence
+          key: ${{ steps.media-keys.outputs.sequence }}
+
       - name: Generate the sequence from media/sample.mp4
+        if: steps.reuse.outputs.hit != 'true' && steps.sequence-media.outputs.cache-hit != 'true'
         run: npm run frames
 
-      # Generating the five examples takes minutes, so their frames are cached at full quality
-      # (2560 px sets included). Bump the version in the key to drop frames made with other
-      # settings. npm run build always rewrites the pages.
+      # Saved right away, so a later failing check does not throw away minutes of work.
+      - name: Cache the sample sequence
+        if: steps.reuse.outputs.hit != 'true' && steps.sequence-media.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/sequence
+          key: ${{ steps.media-keys.outputs.sequence }}
+
       - name: Restore the example frames
+        if: steps.reuse.outputs.hit != 'true'
         id: examples-media
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: examples/public
-          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+          key: ${{ steps.media-keys.outputs.examples }}
 
       - name: Generate the example frames from the Pexels clips
-        if: steps.examples-media.outputs.cache-hit != 'true'
+        if: steps.reuse.outputs.hit != 'true' && steps.examples-media.outputs.cache-hit != 'true'
         run: npm run media --prefix examples
 
-      # Saved right away, so a later failing check does not throw away minutes of work.
       - name: Cache the example frames
-        if: steps.examples-media.outputs.cache-hit != 'true'
+        if: steps.reuse.outputs.hit != 'true' && steps.examples-media.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: examples/public
-          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+          key: ${{ steps.media-keys.outputs.examples }}
 
+      # The examples tooling is already installed above, so setup does not install it again.
       - name: Prepare the five demos
+        if: steps.reuse.outputs.hit != 'true'
         run: npm run setup
+        env:
+          PLAYGROUND_EXAMPLES_INSTALLED: '1'
 
       - name: Build the site with subpaths
+        if: steps.reuse.outputs.hit != 'true'
         run: npm run build
         env:
           SITE_URL: https://scrollframe-playground.vercel.app
 
-      # examples/test/pages.mjs also opens Firefox and WebKit; both lockfiles pin the same Playwright.
-      - name: Install Chromium, Firefox and WebKit
-        run: npx playwright install --with-deps chromium firefox webkit
-
-      - name: Smoke check fixtures
-        run: node --test scripts/smoke.spec.mjs
+      - name: Wait for the browsers and the fixture smoke checks
+        if: steps.reuse.outputs.hit != 'true'
+        run: scripts/ci-prepare.sh wait
 
       - name: Smoke check the five demos and the examples on npm run preview
+        if: steps.reuse.outputs.hit != 'true'
         run: scripts/ci-smoke.sh
 
-      - name: Hand the smoke-tested site to the deploy job
+      - name: Upload verified site
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: site
+          name: ${{ steps.source.outputs.name || 'site' }}
           path: dist/site
           if-no-files-found: error
           retention-days: 7
@@ -106,7 +181,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-log
-          path: dist/preview.log
+          path: |
+            dist/preview.log
+            dist/ci-prepare/browsers.log
           if-no-files-found: ignore
 
   # Uploads the site built and smoke-tested by demos to Vercel and smoke-tests the deployment.
@@ -153,7 +230,7 @@ jobs:
       - name: Download the smoke-tested site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: site
+          name: ${{ needs.demos.outputs.site }}
           path: dist/site
 
       - name: Deploy to Vercel and smoke-test the deployment
@@ -173,3 +250,71 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+
+  # When main reuses a verified site it generates no frames, and pull requests can only read the
+  # caches of main. This job saves them from that site, without delaying the deployment.
+  media-cache:
+    name: Cache the media of the reused site
+    needs: demos
+    if: needs.demos.outputs.reused == 'true'
+    # Optional: without it the next pull request generates its frames again.
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Compute the media cache keys
+        id: media-keys
+        run: node scripts/ci-media-key.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Look up the sample sequence
+        id: sequence-media
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/sequence
+          key: ${{ steps.media-keys.outputs.sequence }}
+          lookup-only: true
+
+      - name: Look up the example frames
+        id: examples-media
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: examples/public
+          key: ${{ steps.media-keys.outputs.examples }}
+          lookup-only: true
+
+      - name: Download the smoke-tested site
+        if: steps.sequence-media.outputs.cache-hit != 'true' || steps.examples-media.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.demos.outputs.site }}
+          path: dist/site
+
+      # The build copies both folders into the site unchanged.
+      - name: Take the media from the site
+        if: steps.sequence-media.outputs.cache-hit != 'true' || steps.examples-media.outputs.cache-hit != 'true'
+        run: mv dist/site/sequence dist/sequence && mv dist/site/examples examples/public
+
+      - name: Cache the sample sequence
+        if: steps.sequence-media.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/sequence
+          key: ${{ steps.media-keys.outputs.sequence }}
+
+      - name: Cache the example frames
+        if: steps.examples-media.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: examples/public
+          key: ${{ steps.media-keys.outputs.examples }}

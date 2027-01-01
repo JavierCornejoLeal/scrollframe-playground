@@ -89,13 +89,19 @@ switch (process.argv[2]) {
       fail(process.env.SEQUENCE ? 'Falta manifest.json. Indicá la carpeta con SEQUENCE.'
         : 'Falta dist/sequence/manifest.json. Ejecutá npm run frames o indicá otra carpeta con SEQUENCE.');
     }
+    // CI installs the examples tooling before generating their frames and passes this, so setup
+    // does not install it twice. Locally setup always installs it.
+    const examplesInstalled = process.env.PLAYGROUND_EXAMPLES_INSTALLED === '1';
+    if (examplesInstalled && !stat('examples/node_modules')) {
+      fail('Faltan las dependencias de los ejemplos. Ejecutá npm ci --prefix examples --ignore-scripts.');
+    }
     run('npm', ['ci', '--prefix', 'demos/html', '--ignore-scripts']);
     run(process.execPath, ['scripts/prepare-demo.mjs', 'all', sequence]);
     writeFileSync(marker, '', { flag: 'wx' });
     for (const demo of frameworks) run('npm', ['ci', '--prefix', output + '/' + demo, '--ignore-scripts']);
     // use-scrollframe only refreshes the demo packages and their shared sequence.
     if (process.env.PLAYGROUND_DEMO_REFRESH !== '1') {
-      run('npm', ['ci', '--prefix', 'examples', '--ignore-scripts']);
+      if (!examplesInstalled) run('npm', ['ci', '--prefix', 'examples', '--ignore-scripts']);
       if (examplesMedia()) run(...examplesBuild);
       else console.log('Faltan los fotogramas de los ejemplos. '
         + 'Para verlos en dev, ejecutá npm run media --prefix examples y npm run build --prefix examples.');

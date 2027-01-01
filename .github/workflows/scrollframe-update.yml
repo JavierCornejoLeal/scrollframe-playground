@@ -98,6 +98,16 @@ jobs:
           ref: ${{ needs.propose.outputs.sha }}
           persist-credentials: false
 
+      # Names the artifact after the tree that is really checked out, before any project code runs.
+      - name: Identify the tested content
+        id: source
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "name=site-$tree-$BASE-$HEAD_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+        env:
+          BASE: ${{ needs.update.outputs.base }}
+          HEAD_SHA: ${{ needs.propose.outputs.sha }}
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -119,18 +129,40 @@ jobs:
       - name: Install the pinned example tooling
         run: npm ci --prefix examples --ignore-scripts
 
+      - name: Install the browsers and smoke-check the fixtures in the background
+        run: scripts/ci-prepare.sh start
+
       - name: Playground tests
         run: npm test
 
+      - name: Compute the media cache keys
+        id: media-keys
+        run: node scripts/ci-media-key.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Restore the sample sequence
+        id: sequence-media
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/sequence
+          key: ${{ steps.media-keys.outputs.sequence }}
+
       - name: Generate the sequence from media/sample.mp4
+        if: steps.sequence-media.outputs.cache-hit != 'true'
         run: npm run frames
+
+      - name: Cache the sample sequence
+        if: steps.sequence-media.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/sequence
+          key: ${{ steps.media-keys.outputs.sequence }}
 
       - name: Restore the example frames
         id: examples-media
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: examples/public
-          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+          key: ${{ steps.media-keys.outputs.examples }}
 
       - name: Generate the example frames from the Pexels clips
         if: steps.examples-media.outputs.cache-hit != 'true'
@@ -141,31 +173,41 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: examples/public
-          key: examples-media-full-v1-${{ hashFiles('examples/scripts/media.sh', 'examples/package-lock.json') }}
+          key: ${{ steps.media-keys.outputs.examples }}
 
       - name: Prepare the five demos
         run: npm run setup
+        env:
+          PLAYGROUND_EXAMPLES_INSTALLED: '1'
 
       - name: Build the site with subpaths
         run: npm run build
         env:
           SITE_URL: https://scrollframe-playground.vercel.app
 
-      - name: Install Chromium, Firefox and WebKit
-        run: npx playwright install --with-deps chromium firefox webkit
-
-      - name: Smoke check fixtures
-        run: node --test scripts/smoke.spec.mjs
+      - name: Wait for the browsers and the fixture smoke checks
+        run: scripts/ci-prepare.sh wait
 
       - name: Smoke check the five demos and the examples on npm run preview
         run: scripts/ci-smoke.sh
+
+      # ci.yml on main deploys this same site after checking its origin (scripts/restore-site.py).
+      - name: Upload verified site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.source.outputs.name || 'site' }}
+          path: dist/site
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Keep the preview log
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: preview-log
-          path: dist/preview.log
+          path: |
+            dist/preview.log
+            dist/ci-prepare/browsers.log
           if-no-files-found: ignore
 
   merge:

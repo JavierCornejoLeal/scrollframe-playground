@@ -198,13 +198,20 @@ libre; el registro del servidor queda en `dist/preview.log`.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se ejecuta en cada pull request, en cada
 push a `main` y a mano desde GitHub Actions. En Ubuntu con Node 24 y npm 12 instala FFmpeg y las
-dependencias fijadas en los lockfiles (sin `use-scrollframe`), ejecuta `npm test`, `npm run frames`
-con `media/sample.mp4` y recupera `examples/public` de la caché. Si cambian `examples/scripts/media.sh`
-o `examples/package-lock.json`, vuelve a generar los fotogramas de los cinco vídeos a calidad completa.
-Siempre ejecuta `npm run setup` y `npm run build` con las páginas actualizadas y la URL pública
-en el build. Instala Chromium, Firefox y WebKit y termina con
-`node --test scripts/smoke.spec.mjs` y `scripts/ci-smoke.sh`. Si falla, guarda `dist/preview.log`
-como artefacto `preview-log`; si pasa, guarda `dist/site` como artefacto `site`.
+dependencias fijadas en los lockfiles (sin `use-scrollframe`) y ejecuta `npm test`. Mientras tanto,
+`scripts/ci-prepare.sh` instala los tres navegadores y ejecuta `node --test scripts/smoke.spec.mjs`.
+Los fotogramas de la muestra y de los cinco ejemplos salen de la caché. Solo se regeneran, a calidad
+completa, si cambia algo que los produce: el vídeo, los scripts, la CLI con sus dependencias o
+FFmpeg (`scripts/ci-media-key.mjs`). Después ejecuta `npm run setup`, `npm run build` con la URL
+pública y `scripts/ci-smoke.sh`. Si falla, guarda `dist/preview.log` como artefacto `preview-log`;
+si pasa, guarda `dist/site` como artefacto.
+
+**Producción no repite lo ya probado.** En `main`, `scripts/restore-site.py` busca el sitio que pasó
+todas las pruebas en la PR o en la actualización automática. Solo lo reutiliza si coinciden el
+contenido, los commits, la ejecución y la huella del archivo, y si la PR no cambió los flujos de CI.
+Ante cualquier duda, ejecuta la validación completa; el resumen de la ejecución indica qué camino
+tomó. En ambos casos se comprueba el despliegue en Vercel antes de promoverlo. Al reutilizar, el job
+`media-cache` guarda los fotogramas en la caché de `main` para las siguientes PR.
 
 Después, el job `deploy` sube ese mismo `dist/site` a Vercel con
 [`scripts/vercel-deploy.sh`](scripts/vercel-deploy.sh) y la CLI `vercel@69.5.1` (Build Output API:

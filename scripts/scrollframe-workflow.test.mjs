@@ -60,11 +60,19 @@ test('runs npm and new dependency code only without persisted credentials or a w
 });
 
 test('tests the exact candidate like ci.yml: build, media cache, smoke and navigation', () => {
+  // ci.yml may skip its steps on main when it reuses a verified site; the candidate never does.
+  const guard = "steps.reuse.outputs.hit != 'true'";
   const strip = steps => steps.filter(step => !step.uses?.startsWith('actions/checkout@')
-    && !(step.uses?.startsWith('actions/upload-artifact@') && step.with?.name === 'site'));
+    && !['source', 'reuse'].includes(step.id)).map(({ if: condition, ...step }) => {
+    const own = condition === guard ? undefined : condition?.replace(guard + ' && ', '');
+    return own ? { ...step, if: own } : step;
+  });
+  assert.doesNotMatch(JSON.stringify(candidate), /steps\.reuse/);
   assert.deepEqual(strip(candidate.steps), strip(ci.jobs.demos.steps));
-  assert.ok(runs(candidate).includes('npx playwright install --with-deps chromium firefox webkit'));
-  assert.ok(runs(candidate).includes('scripts/ci-smoke.sh'));
+  for (const run of ['scripts/ci-prepare.sh start', 'npm run frames', 'npm run media --prefix examples',
+    'scripts/ci-prepare.sh wait', 'scripts/ci-smoke.sh']) assert.ok(runs(candidate).includes(run), run);
+  assert.ok(candidate.steps.some(step => step.id === 'sequence-media'));
+  assert.ok(candidate.steps.some(step => step.id === 'examples-media'));
   assert.ok(candidate['timeout-minutes'] >= 50);
 });
 
