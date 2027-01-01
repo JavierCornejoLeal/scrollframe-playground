@@ -15,9 +15,9 @@
   "devDependencies": {
     "@fontsource-variable/albert-sans": "^5",
     "@fontsource/alfa-slab-one": "^5",
-    "@scrollframe/cli": "0.12.1",
-    "@scrollframe/core": "0.12.1",
-    "@scrollframe/element": "0.12.1",
+    "@scrollframe/cli": "0.13.0",
+    "@scrollframe/core": "0.13.0",
+    "@scrollframe/element": "0.13.0",
     "playwright": "1.65.1"
   },
   "allowScripts": {

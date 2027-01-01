@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "dependencies": {
-    "@scrollframe/core": "0.12.1",
-    "@scrollframe/element": "0.12.1"
+    "@scrollframe/core": "0.13.0",
+    "@scrollframe/element": "0.13.0"
   }
 }
