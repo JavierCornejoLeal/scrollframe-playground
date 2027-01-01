@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { suite, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -82,6 +82,9 @@ function smoke(args, signal) {
   });
 }
 
+// Each test has its own server port and its own browser, so they run three at a time: in series they
+// were the longest wait of a pull request. The body is not indented, to keep the fixtures as they are.
+suite('npm run smoke', { concurrency: 3 }, () => {
 test('npm run smoke ejecuta el script con Playwright fijado en package.json y package-lock.json', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
   const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url)));
@@ -286,4 +289,5 @@ test('poster evidence must finish within the original deadline', async t => {
     `✗ ${d} ${url}/${d}/\n  - no muestra el póster cargado\n`).join('') +
     examples.map(example => `✓ ${example} ${url}/${example}/\n`).join(''));
   assert.equal(result.stderr, 'Fallan 5 de 10 páginas: html, react, next, angular, vue.\n');
+});
 });
